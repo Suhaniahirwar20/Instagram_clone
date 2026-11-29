@@ -3,7 +3,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import axiosInstance from "@/lib/axios";
 import useAuthStore from "@/store/authStore";
 import { toast } from "@/components/ui/toast";
@@ -12,10 +12,30 @@ const page = () => {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
+
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const [requiresOTP, setRequiresOTP] = useState(false);
+  const [otpId, setOtpId] = useState("");
+  const [otp, setOtp] = useState("");
+
+  const [resendSeconds, setResendSeconds] = useState(60);
+  const [remainingResends, setRemainingResends] = useState(3);
+  const [resendLoading, setResendLoading] = useState(false);
+
   const login = useAuthStore((state) => state.login);
+
+  useEffect(() => {
+    if (!requiresOTP || resendSeconds <= 0) return;
+
+    const timer = setInterval(() => {
+      setResendSeconds((prev) => Math.max(prev - 1, 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [requiresOTP, resendSeconds]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,8 +50,26 @@ const page = () => {
         email: email.trim().toLowerCase(),
         password: password,
       });
+
       if (!res.data.success) {
         throw new Error(res.data.message || "Login failed");
+      }
+
+      // Chrome: backend requires OTP verification
+      if (res.data.requiresOTP) {
+        setOtpId(res.data.otpId);
+        setOtp("");
+        setResendSeconds(60);
+        setRemainingResends(3);
+        setRequiresOTP(true);
+
+        toast.add({
+          type: "success",
+          title: "OTP sent",
+          description: "Check your email for the verification code.",
+        });
+
+        return;
       }
 
       const { user, accessToken } = res.data;
@@ -66,6 +104,125 @@ const page = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleOtpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!otpId || otp.length !== 6) {
+      setError("Please enter a valid 6-digit OTP");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await axiosInstance.post("/auth/verify-otp", {
+        otpId,
+        otp,
+      });
+
+      if (!res.data.success) {
+        throw new Error(res.data.message || "OTP verification failed");
+      }
+
+      const { user, accessToken } = res.data;
+
+      if (!user || !accessToken) {
+        throw new Error("Invalid verification response");
+      }
+
+      // Login only after OTP is verified
+      login({
+        user,
+        token: accessToken,
+      });
+
+      toast.add({
+        type: "success",
+        title: "Login Successfully",
+        description: `Welcome ${user.username}`,
+      });
+
+      router.replace("/");
+    } catch (error: any) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "OTP verification failed";
+
+      setError(message);
+
+      toast.add({
+        type: "error",
+        description: message,
+        priority: "high",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!otpId || resendSeconds > 0 || remainingResends <= 0) {
+      return;
+    }
+
+    setResendLoading(true);
+    setError("");
+
+    try {
+      const res = await axiosInstance.post("/auth/resend-otp", {
+        otpId,
+      });
+
+      if (!res.data.success) {
+        throw new Error(res.data.message || "Unable to resend OTP");
+      }
+
+      // Keep the same OTP challenge ID
+      setRemainingResends(res.data.remainingResends);
+
+      // Calculate cooldown using the time returned by backend
+      const seconds = Math.max(
+        0,
+        Math.ceil(
+          (new Date(res.data.nextResendAt).getTime() - Date.now()) / 1000,
+        ),
+      );
+
+      setResendSeconds(seconds);
+
+      // Clear the previous OTP input
+      setOtp("");
+
+      toast.add({
+        type: "success",
+        title: "New OTP sent",
+        description: "Check your registered email for the new code.",
+      });
+    } catch (error: any) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Unable to resend OTP";
+
+      setError(message);
+
+      // If backend returns the remaining cooldown, synchronize the timer
+      if (error.response?.data?.remainingSeconds) {
+        setResendSeconds(error.response.data.remainingSeconds);
+      }
+
+      toast.add({
+        type: "error",
+        description: message,
+        priority: "high",
+      });
+    } finally {
+      setResendLoading(false);
     }
   };
 
@@ -179,38 +336,122 @@ const page = () => {
                 </p>
               )}
 
-              <form onSubmit={handleSubmit} className="flex flex-col gap-[6px]">
-                <input
-                  type="email"
-                  required
-                  placeholder="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-ig-bg border border-ig-border rounded-[3px] text-[12px] px-2 py-[9px] focus:outline-none focus:border-ig-muted placeholder:text-ig-muted text-ig-text"
-                />
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-ig-bg border border-ig-border rounded-[3px] text-[12px] px-2 py-[9px] pr-16 focus:outline-none focus:border-ig-muted placeholder:text-ig-muted text-ig-text"
-                  />
-                  {password && (
+              <form
+                onSubmit={requiresOTP ? handleOtpSubmit : handleSubmit}
+                className="flex flex-col gap-[6px]"
+              >
+                {!requiresOTP ? (
+                  <>
+                    {/* Email */}
+                    <input
+                      type="email"
+                      required
+                      placeholder="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full bg-ig-bg border border-ig-border rounded-[3px] text-[12px] px-2 py-[9px] focus:outline-none focus:border-ig-muted placeholder:text-ig-muted text-ig-text"
+                    />
+
+                    {/* Password */}
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        placeholder="Password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full bg-ig-bg border border-ig-border rounded-[3px] text-[12px] px-2 py-[9px] pr-16 focus:outline-none focus:border-ig-muted placeholder:text-ig-muted text-ig-text"
+                      />
+
+                      {password && (
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ig-text"
+                        >
+                          {showPassword ? (
+                            <EyeOff size={14} />
+                          ) : (
+                            <Eye size={14} />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* OTP verification screen */}
+                    <p className="text-sm font-semibold text-ig-text text-center mb-1">
+                      Verify your email
+                    </p>
+
+                    <p className="text-xs text-ig-muted text-center mb-3">
+                      We sent a 6-digit verification code to your registered
+                      email.
+                    </p>
+
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="Enter 6-digit OTP"
+                      value={otp}
+                      onChange={(e) =>
+                        setOtp(e.target.value.replace(/\D/g, ""))
+                      }
+                      required
+                      className="w-full bg-ig-bg border border-ig-border rounded-[3px] text-sm text-center tracking-[6px] px-2 py-3 focus:outline-none focus:border-ig-muted placeholder:text-ig-muted placeholder:tracking-normal text-ig-text"
+                    />
+
+                    {/* Resend OTP section */}
+                    <div className="text-center mt-3">
+                      {remainingResends > 0 ? (
+                        <button
+                          type="button"
+                          onClick={handleResendOtp}
+                          disabled={resendLoading || loading || resendSeconds > 0}
+                          className="text-xs font-semibold text-ig-blue disabled:text-ig-muted disabled:cursor-not-allowed hover:underline"
+                        >
+                          {resendSeconds > 0
+                            ? `Resend OTP in ${resendSeconds}s`
+                            : "Resend OTP"}
+                        </button>
+                      ) : (
+                        <p className="text-xs text-ig-muted">
+                          Maximum resend limit reached. Please log in again.
+                        </p>
+                      )}
+
+                      <p className="text-[11px] text-ig-muted mt-1">
+                        {remainingResends} resend attempts remaining
+                      </p>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ig-text"
+                      onClick={() => {
+                        setRequiresOTP(false);
+                        setOtp("");
+                        setOtpId("");
+                        setError("");
+                        setResendSeconds(60);
+                        setRemainingResends(3);
+                      }}
+                      className="text-xs text-ig-blue text-center mt-2 hover:underline"
                     >
-                      {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                      Back to login
                     </button>
-                  )}
-                </div>
+                  </>
+                )}
 
+                {/* Submit button */}
                 <button
                   type="submit"
-                  disabled={!email || !password || loading}
+                  disabled={
+                    loading ||
+                    (requiresOTP ? otp.length !== 6 : !email || !password)
+                  }
                   className="w-full bg-[#0095f6] text-white text-sm font-semibold rounded-lg py-[7px] mt-2 disabled:opacity-50 hover:bg-[#1877f2] transition-colors active:scale-[0.98]"
                 >
                   {loading ? (
@@ -234,8 +475,10 @@ const page = () => {
                           d="M4 12a8 8 0 018-8v8H4z"
                         />
                       </svg>
-                      Logging in…
+                      {requiresOTP ? "Verifying OTP…" : "Logging in…"}
                     </span>
+                  ) : requiresOTP ? (
+                    "Verify OTP"
                   ) : (
                     "Log in"
                   )}

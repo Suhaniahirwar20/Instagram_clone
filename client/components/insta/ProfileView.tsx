@@ -12,19 +12,48 @@ import {
   UserPlus,
   UserCheck,
   ChevronLeft,
+  ShieldCheck,
+  Monitor,
+  Smartphone,
+  Laptop,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Sidebar from "./Sidebar";
 import axiosInstance from "@/lib/axios";
 
-type Tab = "posts" | "reels" | "saved" | "tagged";
+type Tab = "posts" | "reels" | "saved" | "tagged" | "login-activity";
 const ProfileView = ({ user, isOwnProfile }: any) => {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>("posts");
   const [following, setFollowing] = useState(false);
   const [followerCount, setFollowerCount] = useState(user.user.followersCount);
   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
+  const [loginHistory, setLoginHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+
+  useEffect(() => {
+    if (!isOwnProfile || activeTab !== "login-activity") return;
+
+    const fetchLoginHistory = async () => {
+      setHistoryLoading(true);
+      setHistoryError("");
+
+      try {
+        const res = await axiosInstance.get("/auth/login-history");
+        setLoginHistory(res.data.history || []);
+      } catch (error) {
+        console.error("Login history error:", error);
+        setHistoryError("Unable to load login history.");
+      } finally {
+        setHistoryLoading(false);
+      }
+    };
+
+    fetchLoginHistory();
+  }, [activeTab, isOwnProfile]);
+
   const posts = user.posts;
 
   const handleFollowToggle = async () => {
@@ -52,7 +81,17 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
       ? [{ id: "saved" as Tab, icon: Bookmark, label: "Saved" }]
       : []),
     { id: "tagged" as Tab, icon: Tag, label: "Tagged" },
+    ...(isOwnProfile
+      ? [
+          {
+            id: "login-activity" as Tab,
+            icon: ShieldCheck,
+            label: "Login Activity",
+          },
+        ]
+      : []),
   ];
+
   return (
     <div className="bg-ig-surface md:bg-ig-ig min-h-screen">
       {/* Mobile top header */}
@@ -190,7 +229,7 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                 <p className="text-sm font-semibold text-ig-text">
                   {user.user.fullName}
                 </p>
-                {	user.user.bio && (
+                {user.user.bio && (
                   <p className="text-sm text-ig-text whitespace-pre-line mt-0.5">
                     {user.bio}
                   </p>
@@ -273,6 +312,86 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
               ))}
             </div>
           </div>
+
+          {/* Login Activity */}
+          {activeTab === "login-activity" && isOwnProfile && (
+            <div className="py-6">
+              <h2 className="text-lg font-semibold text-ig-text mb-2">
+                Login Activity
+              </h2>
+
+              <p className="text-sm text-ig-muted mb-6">
+                Review your recent login attempts and device information.
+              </p>
+
+              {historyLoading ? (
+                <p className="text-center py-10 text-ig-muted">
+                  Loading login history...
+                </p>
+              ) : historyError ? (
+                <p className="text-center py-10 text-red-500">{historyError}</p>
+              ) : loginHistory.length === 0 ? (
+                <p className="text-center py-10 text-ig-muted">
+                  No login activity found.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {loginHistory.map((item) => (
+                    <div
+                      key={item._id}
+                      className="flex gap-4 items-start border-b border-ig-border pb-4"
+                    >
+                      <div className="p-3 rounded-full bg-ig-hover text-ig-text">
+                        {item.deviceType === "Mobile" ? (
+                          <Smartphone size={22} />
+                        ) : item.deviceType === "Laptop" ? (
+                          <Laptop size={22} />
+                        ) : (
+                          <Monitor size={22} />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex justify-between gap-2 flex-wrap">
+                          <p className="font-semibold text-sm text-ig-text">
+                            {item.browser} · {item.operatingSystem}
+                          </p>
+
+                          <span
+                            className={`text-xs font-semibold ${
+                              item.status === "Success"
+                                ? "text-green-500"
+                                : "text-red-500"
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </div>
+
+                        <p className="text-sm text-ig-muted mt-1">
+                          {item.deviceType}
+                        </p>
+
+                        <p className="text-xs text-ig-muted mt-1">
+                          IP Address: {item.ipAddress}
+                        </p>
+
+                        {item.failureReason && (
+                          <p className="text-xs text-red-500 mt-1">
+                            Reason: {item.failureReason}
+                          </p>
+                        )}
+
+                        <p className="text-xs text-ig-muted mt-1">
+                          {new Date(item.loginAt).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Post grid */}
           {activeTab === "posts" && (

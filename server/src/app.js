@@ -1,6 +1,9 @@
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
+import cookieParser from "cookie-parser";
+
+dotenv.config();
 
 import authRoutes from "./routes/authroutes.js";
 import postRoutes from "./routes/postroutes.js";
@@ -9,17 +12,17 @@ import followRoutes from "./routes/followroutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import convRoutes from "./routes/convRoutes.js";
 
-dotenv.config();
 const app = express();
 
 app.use(
   cors({
-    origin: "https://instagram-clone-k5arck94z-suhaniahirwar96-2458.vercel.app",
+    origin: "http://localhost:3000",
     credentials: true,
   })
 );
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/posts",postRoutes);
