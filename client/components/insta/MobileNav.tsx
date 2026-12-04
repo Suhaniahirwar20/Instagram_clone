@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 import { Home, Search, Compass, Film, PlusSquare } from "lucide-react";
 import { useCreateModal } from "@/lib/createModelContext";
 import useAuthStore from "@/store/authStore";
+import { useTranslations } from "next-intl";
 
 export default function MobileNav() {
+  const t = useTranslations("Common");
   const pathname = usePathname();
   const { open: openCreate } = useCreateModal();
   const isActive = (href: string) => pathname === href;
@@ -14,7 +16,7 @@ export default function MobileNav() {
   const user = useAuthStore((state) => state.user);
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-ig-surface border-t border-ig-border z-50 flex items-center justify-around px-2 safe-area-pb h-[50px]">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-black border-t border-ig-border z-50 flex items-center justify-around px-2 safe-area-pb h-[50px]">
       <Link href="/" className="flex items-center justify-center p-2">
         <Home
           size={24}
@@ -34,7 +36,7 @@ export default function MobileNav() {
       {/* Create */}
       <button
         type="button"
-        aria-label="Create post"
+        aria-label={t("create")}
         onClick={openCreate}
         className="flex items-center justify-center p-2 active:opacity-60 transition-opacity"
       >
@@ -55,7 +57,7 @@ export default function MobileNav() {
         >
           <img
             src={user?.profilePicture || "/default-avatar.png"}
-            alt={user?.username || "User"}
+            alt={user?.username || t("user")}
             className="w-full h-full object-cover"
           />
         </div>

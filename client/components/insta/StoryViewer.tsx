@@ -9,9 +9,11 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 
 const STORY_DURATION = 5000;
 const StoryViewer = ({ group, initialGroupIndex, onClose }: any) => {
+  const t = useTranslations("Common");
   const [groupIndex, setGroupIndex] = useState(initialGroupIndex);
   const [storyIndex, setStoryIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -23,7 +25,7 @@ const StoryViewer = ({ group, initialGroupIndex, onClose }: any) => {
 
   const currentGroup = group[groupIndex];
   const totalStories = currentGroup?.stories.length ?? 1;
-  
+
   const goNext = useCallback(() => {
     if (storyIndex < totalStories - 1) {
       setStoryIndex((i) => i + 1);
@@ -178,6 +180,7 @@ const StoryViewer = ({ group, initialGroupIndex, onClose }: any) => {
             </button>
             <button
               onClick={onClose}
+              aria-label={t("close")}
               className="text-white hover:opacity-70 transition-opacity"
             >
               <X size={20} />
@@ -212,7 +215,9 @@ const StoryViewer = ({ group, initialGroupIndex, onClose }: any) => {
             type="text"
             value={reply}
             onChange={(e) => setReply(e.target.value)}
-            placeholder={`Reply to ${currentGroup.user.username}…`}
+            placeholder={t("storyReply", {
+              username: currentGroup.user.username,
+            })}
             className="flex-1 bg-transparent border border-white/50 rounded-full px-4 py-2 text-white text-sm placeholder:text-white/60 focus:outline-none focus:border-white transition-colors"
             onFocus={() => setPaused(true)}
             onBlur={() => {

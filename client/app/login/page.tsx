@@ -7,8 +7,10 @@ import { useEffect, useState } from "react";
 import axiosInstance from "@/lib/axios";
 import useAuthStore from "@/store/authStore";
 import { toast } from "@/components/ui/toast";
+import { useTranslations } from "next-intl";
 
 const page = () => {
+  const t = useTranslations("Common");
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
@@ -40,7 +42,7 @@ const page = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      setError("Please fill in all fields");
+      setError(t("fillAllFields"));
       return;
     }
     setLoading(true);
@@ -52,7 +54,7 @@ const page = () => {
       });
 
       if (!res.data.success) {
-        throw new Error(res.data.message || "Login failed");
+        throw new Error(res.data.message || t("loginFailed"));
       }
 
       // Chrome: backend requires OTP verification
@@ -65,8 +67,8 @@ const page = () => {
 
         toast.add({
           type: "success",
-          title: "OTP sent",
-          description: "Check your email for the verification code.",
+          title: t("otpSent"),
+          description: t("checkEmailForOtp"),
         });
 
         return;
@@ -75,7 +77,7 @@ const page = () => {
       const { user, accessToken } = res.data;
 
       if (!user || !accessToken) {
-        throw new Error("Invalid login response");
+        throw new Error(t("invalidLoginResponse"));
       }
       login({
         user,
@@ -83,7 +85,7 @@ const page = () => {
       });
       toast.add({
         type: "success",
-        title: "Login Successfully",
+        title: t("loginSuccessful"),
         description: `Hello ${res.data.user.username}`,
       });
       router.replace("/");
@@ -93,7 +95,7 @@ const page = () => {
       const message =
         error.response?.data?.message ||
         error.message ||
-        "Something went wrong";
+        t("somethingWentWrong");
 
       setError(message);
 
@@ -111,7 +113,7 @@ const page = () => {
     e.preventDefault();
 
     if (!otpId || otp.length !== 6) {
-      setError("Please enter a valid 6-digit OTP");
+      setError(t("invalidOtp"));
       return;
     }
 
@@ -125,13 +127,13 @@ const page = () => {
       });
 
       if (!res.data.success) {
-        throw new Error(res.data.message || "OTP verification failed");
+        throw new Error(res.data.message || t("otpVerificationFailed"));
       }
 
       const { user, accessToken } = res.data;
 
       if (!user || !accessToken) {
-        throw new Error("Invalid verification response");
+        throw new Error(t("invalidVerificationResponse"));
       }
 
       // Login only after OTP is verified
@@ -142,7 +144,7 @@ const page = () => {
 
       toast.add({
         type: "success",
-        title: "Login Successfully",
+        title: t("loginSuccessful"),
         description: `Welcome ${user.username}`,
       });
 
@@ -151,7 +153,7 @@ const page = () => {
       const message =
         error.response?.data?.message ||
         error.message ||
-        "OTP verification failed";
+        t("otpVerificationFailed");
 
       setError(message);
 
@@ -179,7 +181,7 @@ const page = () => {
       });
 
       if (!res.data.success) {
-        throw new Error(res.data.message || "Unable to resend OTP");
+        throw new Error(res.data.message || t("unableToResendOtp"));
       }
 
       // Keep the same OTP challenge ID
@@ -200,14 +202,14 @@ const page = () => {
 
       toast.add({
         type: "success",
-        title: "New OTP sent",
-        description: "Check your registered email for the new code.",
+        title: t("newOtpSent"),
+        description: t("checkEmailForNewOtp"),
       });
     } catch (error: any) {
       const message =
         error.response?.data?.message ||
         error.message ||
-        "Unable to resend OTP";
+        t("unableToResendOtp");
 
       setError(message);
 
@@ -346,7 +348,7 @@ const page = () => {
                     <input
                       type="email"
                       required
-                      placeholder="email"
+                      placeholder={t("email")}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full bg-ig-bg border border-ig-border rounded-[3px] text-[12px] px-2 py-[9px] focus:outline-none focus:border-ig-muted placeholder:text-ig-muted text-ig-text"
@@ -356,7 +358,7 @@ const page = () => {
                     <div className="relative">
                       <input
                         type={showPassword ? "text" : "password"}
-                        placeholder="Password"
+                        placeholder={t("password")}
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -382,12 +384,11 @@ const page = () => {
                   <>
                     {/* OTP verification screen */}
                     <p className="text-sm font-semibold text-ig-text text-center mb-1">
-                      Verify your email
+                      {t("verifyEmail")}
                     </p>
 
                     <p className="text-xs text-ig-muted text-center mb-3">
-                      We sent a 6-digit verification code to your registered
-                      email.
+                      {t("otpSentMessage")}
                     </p>
 
                     <input
@@ -395,7 +396,7 @@ const page = () => {
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       maxLength={6}
-                      placeholder="Enter 6-digit OTP"
+                      placeholder={t("enterOtp")}
                       value={otp}
                       onChange={(e) =>
                         setOtp(e.target.value.replace(/\D/g, ""))
@@ -410,21 +411,25 @@ const page = () => {
                         <button
                           type="button"
                           onClick={handleResendOtp}
-                          disabled={resendLoading || loading || resendSeconds > 0}
+                          disabled={
+                            resendLoading || loading || resendSeconds > 0
+                          }
                           className="text-xs font-semibold text-ig-blue disabled:text-ig-muted disabled:cursor-not-allowed hover:underline"
                         >
                           {resendSeconds > 0
-                            ? `Resend OTP in ${resendSeconds}s`
-                            : "Resend OTP"}
+                            ? t("resendOtpIn", { seconds: resendSeconds })
+                            : t("resendOtp")}
                         </button>
                       ) : (
                         <p className="text-xs text-ig-muted">
-                          Maximum resend limit reached. Please log in again.
+                          {t("maxResendsReached")}
                         </p>
                       )}
 
                       <p className="text-[11px] text-ig-muted mt-1">
-                        {remainingResends} resend attempts remaining
+                        {t("resendAttemptsRemaining", {
+                          count: remainingResends,
+                        })}
                       </p>
                     </div>
 
@@ -440,7 +445,7 @@ const page = () => {
                       }}
                       className="text-xs text-ig-blue text-center mt-2 hover:underline"
                     >
-                      Back to login
+                      {t("backToLogin")}
                     </button>
                   </>
                 )}
@@ -475,12 +480,12 @@ const page = () => {
                           d="M4 12a8 8 0 018-8v8H4z"
                         />
                       </svg>
-                      {requiresOTP ? "Verifying OTP…" : "Logging in…"}
+                      {requiresOTP ? t("verifyingOtp") : t("loggingIn")}
                     </span>
                   ) : requiresOTP ? (
-                    "Verify OTP"
+                    t("verifyOtp")
                   ) : (
-                    "Log in"
+                    t("logIn")
                   )}
                 </button>
               </form>
@@ -489,7 +494,7 @@ const page = () => {
               <div className="flex items-center gap-4 my-4">
                 <div className="flex-1 h-px bg-ig-border" />
                 <span className="text-[13px] font-semibold text-ig-muted tracking-widest">
-                  OR
+                  {t("or")}
                 </span>
                 <div className="flex-1 h-px bg-ig-border" />
               </div>
@@ -505,33 +510,33 @@ const page = () => {
                 >
                   <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                 </svg>
-                Log in with Facebook
+                {t("logInWithFacebook")}
               </button>
 
               <a
                 href="#"
                 className="block text-center text-xs text-ig-blue mt-4 hover:underline"
               >
-                Forgot password?
+                {t("forgotPassword")}
               </a>
             </div>
 
             {/* Sign up card */}
             <div className="bg-ig-surface border border-ig-border rounded-sm py-4 text-center">
               <p className="text-sm text-ig-text">
-                Don&apos;t have an account?{" "}
+                {t("noAccount")}{" "}
                 <Link
                   href="/signup"
                   className="text-[#0095f6] font-semibold hover:text-[#1877f2] dark:text-[#38b6ff] dark:hover:text-[#5cc8ff]"
                 >
-                  Sign up
+                  {t("signUp")}
                 </Link>
               </p>
             </div>
 
             {/* App stores */}
             <div className="mt-1 text-center">
-              <p className="text-sm text-ig-text mb-4">Get the app.</p>
+              <p className="text-sm text-ig-text mb-4">{t("getTheApp")}</p>
               <div className="flex justify-center gap-2">
                 <div className="border border-ig-text rounded-lg px-3 py-1 flex items-center gap-2">
                   <svg
@@ -545,7 +550,7 @@ const page = () => {
                   </svg>
                   <div className="text-left">
                     <p className="text-[8px] text-ig-text leading-none">
-                      Download on the
+                      {t("downloadOn")}
                     </p>
                     <p className="text-[12px] font-semibold text-ig-text leading-tight">
                       App Store
@@ -564,7 +569,7 @@ const page = () => {
                   </svg>
                   <div className="text-left">
                     <p className="text-[8px] text-ig-text leading-none">
-                      Get it on
+                      {t("getItOn")}
                     </p>
                     <p className="text-[12px] font-semibold text-ig-text leading-tight">
                       Google Play
@@ -582,14 +587,14 @@ const page = () => {
         <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mb-2">
           {[
             "Meta",
-            "About",
-            "Blog",
-            "Jobs",
-            "Help",
+            t("footerAbout"),
+            t("blog"),
+            t("footerJobs"),
+            t("footerHelp"),
             "API",
-            "Privacy",
-            "Terms",
-            "Locations",
+            t("footerPrivacy"),
+            t("footerTerms"),
+            t("footerLocations"),
             "Instagram Lite",
             "Threads",
           ].map((item) => (
@@ -603,7 +608,7 @@ const page = () => {
           ))}
         </div>
         <p className="text-[12px] text-ig-muted">
-          &copy; 2026 Instagram from Meta
+          {t("allRightsReserved")}
         </p>
       </footer>
     </div>

@@ -7,7 +7,6 @@ import {
   login,
   logout,
   me,
-  getProfileByUsername,
   verifyOtp,
   resendOtp,
   refreshAccessToken,
@@ -22,7 +21,6 @@ router.post("/resend-otp", resendOtp);
 router.post("/logout", protect, logout);
 router.get("/me", protect, me);
 router.get("/login-history", protect, getLoginHistory);
-router.get("/:username", protect, getProfileByUsername);
 router.post("/refresh", refreshAccessToken);
 
 export default router;

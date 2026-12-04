@@ -24,6 +24,28 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
     website: { type: String, default: "" },
+    bio: {
+      type: String,
+      default: "",
+      maxlength: 150,
+      trim: true,
+    },
+
+    phoneNumber: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    phoneNumberVerified: {
+      type: Boolean,
+      default: false,
+    },
+    language: {
+      type: String,
+      enum: ["en", "es", "hi", "pt", "zh", "fr"],
+      default: "en",
+    },
     profilePicture: { type: String, default: "" },
     accountType: {
       type: String,

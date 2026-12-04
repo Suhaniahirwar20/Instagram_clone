@@ -1,13 +1,14 @@
-
 "use client";
 
 import ProfileView from "@/components/insta/ProfileView";
 import useAuthStore from "@/store/authStore";
 import axiosInstance from "@/lib/axios";
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 
 export default function Page() {
   const authUser = useAuthStore((state) => state.user);
+  const t = useTranslations("Common");
 
   const [profileData, setProfileData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -17,9 +18,7 @@ export default function Page() {
 
     const fetchProfile = async () => {
       try {
-        const res = await axiosInstance.get(
-          `/auth/${authUser.username}`
-        );
+        const res = await axiosInstance.get(`/profile/${authUser.username}`);
 
         setProfileData(res.data);
       } catch (error) {
@@ -33,11 +32,11 @@ export default function Page() {
   }, [authUser?.username]);
 
   if (loading) {
-    return <div>Loading profile...</div>;
+    return <div>{t("loadingProfile")}</div>;
   }
 
   if (!profileData) {
-    return <div>Unable to load profile.</div>;
+    return <div>{t("unableToLoadProfile")}</div>;
   }
 
   return <ProfileView user={profileData} isOwnProfile />;

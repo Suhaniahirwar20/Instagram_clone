@@ -1,8 +1,9 @@
 "use client";
 
 import axiosInstance from "@/lib/axios";
-import { formatLikeCount, formatTimeAgo } from "@/lib/mock-data";
+import { formatTimeAgo } from "@/lib/mock-data";
 import useAuthStore from "@/store/authStore";
+import { useLocale, useTranslations } from "next-intl";
 
 import {
   Bookmark,
@@ -16,6 +17,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 const Postcard = ({ post }: any) => {
+  const t = useTranslations("Common");
+  const locale = useLocale();
   const user = useAuthStore((state) => state.user);
   const [liked, setLiked] = useState(
     post.likes.some((like: any) => like.user?._id === user?._id),
@@ -42,7 +45,7 @@ const Postcard = ({ post }: any) => {
         setLikeCount((prev: number) => Math.max(0, prev - 1));
       } else {
         await axiosInstance.post(`/likes/${post._id}`);
-        
+
         setLiked(true);
         setLikeCount((prev: number) => prev + 1);
       }
@@ -133,7 +136,10 @@ const Postcard = ({ post }: any) => {
             )}
           </div>
         </Link>
-        <button className="text-ig-text hover:text-ig-muted transition-colors">
+        <button
+          aria-label={t("moreOptions")}
+          className="text-ig-text hover:text-ig-muted transition-colors"
+        >
           <MoreHorizontal size={20} />
         </button>
       </div>
@@ -144,7 +150,7 @@ const Postcard = ({ post }: any) => {
       >
         <img
           src={post.media[0].url}
-          alt="post"
+          alt={t("postImage")}
           className="w-full object-cover max-h-[600px]"
           draggable={false}
         />
@@ -165,6 +171,7 @@ const Postcard = ({ post }: any) => {
           <div className="flex items-center gap-4">
             <button
               onClick={handleLike}
+              aria-label={liked ? t("unlike") : t("like")}
               className="hover:opacity-60 transition-all active:scale-125 duration-150"
             >
               <Heart
@@ -175,19 +182,26 @@ const Postcard = ({ post }: any) => {
                 }`}
               />
             </button>
-            <button className="hover:opacity-60 transition-opacity">
+            <button
+              aria-label={t("addComment")}
+              className="hover:opacity-60 transition-opacity"
+            >
               <MessageCircle
                 size={24}
                 strokeWidth={1.5}
                 className="text-ig-text"
               />
             </button>
-            <button className="hover:opacity-60 transition-opacity">
+            <button
+              aria-label={t("share")}
+              className="hover:opacity-60 transition-opacity"
+            >
               <Send size={24} strokeWidth={1.5} className="text-ig-text" />
             </button>
           </div>
           <button
             onClick={() => setSaved((s) => !s)}
+            aria-label={t("save")}
             className="hover:opacity-60 transition-all active:scale-110 duration-150"
           >
             <Bookmark
@@ -200,7 +214,7 @@ const Postcard = ({ post }: any) => {
 
         {/* Likes */}
         <p className="text-sm font-semibold text-ig-text mb-1">
-          {formatLikeCount(likeCount)} {likeCount === 1 ? "like" : "likes"}
+          {t("likes", { count: likeCount })}
         </p>
 
         {/* Caption */}
@@ -215,9 +229,10 @@ const Postcard = ({ post }: any) => {
           {isCaptionLong && !captionExpanded && (
             <button
               onClick={() => setCaptionExpanded(true)}
+              aria-label={t("more")}
               className="text-ig-muted ml-1 text-sm"
             >
-              more
+              {t("more")}
             </button>
           )}
         </p>
@@ -228,7 +243,7 @@ const Postcard = ({ post }: any) => {
             onClick={() => setShowAllComments(true)}
             className="text-sm text-ig-muted mb-1 block"
           >
-            View all {localComments.length} comments
+            {t("viewAllComments", { count: localComments.length })}
           </button>
         )}
         {visibleComments?.map((comment: any) => (
@@ -247,7 +262,7 @@ const Postcard = ({ post }: any) => {
 
         {/* Timestamp */}
         <p className="text-[10px] uppercase tracking-wide text-ig-muted mt-1 mb-3">
-          {formatTimeAgo(post.createdAt)} ago
+          {formatTimeAgo(post.createdAt, locale)}
         </p>
       </div>
 
@@ -256,7 +271,7 @@ const Postcard = ({ post }: any) => {
         <div className="w-7 h-7 rounded-full overflow-hidden shrink-0">
           <img
             src={user?.profilePicture}
-            alt="you"
+            alt={t("user")}
             className="w-full h-full object-cover"
           />
         </div>
@@ -269,11 +284,12 @@ const Postcard = ({ post }: any) => {
               type="text"
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
-              placeholder="Add a comment…"
+              placeholder={t("addComment")}
               className="flex-1 text-sm text-ig-text placeholder:text-ig-muted outline-none bg-transparent"
             />
             <button
               type="button"
+              aria-label={t("addEmoji")}
               className="text-ig-muted hover:text-ig-text transition-colors"
             >
               <Smile size={18} />
@@ -284,7 +300,7 @@ const Postcard = ({ post }: any) => {
               type="submit"
               className="text-sm font-semibold text-[#0095f6] hover:text-[#1877f2] dark:text-[#38b6ff] dark:hover:text-[#5cc8ff]"
             >
-              Post
+              {t("post")}
             </button>
           )}
         </form>

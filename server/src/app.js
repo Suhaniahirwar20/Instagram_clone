@@ -11,6 +11,8 @@ import likeRoutes from "./routes/likeroutes.js";
 import followRoutes from "./routes/followroutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import convRoutes from "./routes/convRoutes.js";
+import profileRoutes from "./routes/profileRoutes.js";
+import languageRoutes from "./routes/languageRoutes.js";
 
 const app = express();
 
@@ -30,6 +32,8 @@ app.use("/api/likes",likeRoutes);
 app.use("/api/follow",followRoutes);
 app.use("/api/ai",aiRoutes);
 app.use("/api/conversation",convRoutes);
+app.use("/api/profile", profileRoutes);
+app.use("/api/language", languageRoutes);
 
 app.get("/", (req, res) => {
   res.status(200).json({

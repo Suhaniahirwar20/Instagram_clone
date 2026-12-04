@@ -55,13 +55,21 @@ export const initSocket = (server) => {
       }
     });
 
-    socket.on("typing", ({ conversationId, userId }) => {
-      socket.to(conversationId).emit("typing", userId);
-    });
+    // TYPING
+socket.on("typing", ({ conversationId, userId }) => {
+  socket.to(conversationId).emit("typing", {
+    conversationId,
+    userId,
+  });
+});
 
-    socket.on("stop-typing", ({ conversationId, userId }) => {
-      socket.to(conversationId).emit("stop-typing", userId);
-    });
+// STOP TYPING
+socket.on("stop-typing", ({ conversationId, userId }) => {
+  socket.to(conversationId).emit("stop-typing", {
+    conversationId,
+    userId,
+  });
+});
 
     socket.on("disconnect", () => {
       console.log("Disconnected");

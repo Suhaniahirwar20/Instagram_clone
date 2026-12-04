@@ -4,13 +4,10 @@ import MobileNav from "@/components/insta/MobileNav";
 import Sidebar from "@/components/insta/Sidebar";
 import axiosInstance from "@/lib/axios";
 
-import {
-  Conversation,
-  DMessage,
-  formatMessageTime,
-} from "@/lib/mock-data";
+import { DMessage } from "@/lib/mock-data";
 import { socket } from "@/lib/socket";
 import useAuthStore from "@/store/authStore";
+import { useTranslations, useLocale } from "next-intl";
 
 import {
   Check,
@@ -32,6 +29,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 const page = () => {
+  const t = useTranslations("Common");
+  const locale = useLocale();
+
   const user = useAuthStore((state) => state.user);
   const [loading, setLoading] = useState(true);
   const [conversations, setConversations] = useState<any[]>([]);
@@ -42,8 +42,10 @@ const page = () => {
   const [showChat, setShowChat] = useState(false);
 
   useEffect(() => {
-    initialize();
-  }, []);
+    if (user?._id) {
+      initialize();
+    }
+  }, [user?._id]);
 
   const initialize = async () => {
     try {
@@ -89,10 +91,24 @@ const page = () => {
   };
 
   useEffect(() => {
-    const receiveMessage = (message: any) => {
-      if (message.conversation !== activeConversation?._id) return;
+    const receiveMessage = (newMessage: any) => {
+      const messageConversationId =
+        newMessage.conversation?._id || newMessage.conversation;
 
-      setMessages((prev) => [...prev, message]);
+      if (String(messageConversationId) !== String(activeConversation?._id)) {
+        return;
+      }
+
+      setMessages((prev) => {
+        // Prevent duplicate messages
+        const alreadyExists = prev.some(
+          (m) => String(m._id) === String(newMessage._id),
+        );
+
+        if (alreadyExists) return prev;
+
+        return [...prev, newMessage];
+      });
     };
 
     socket.on("receive-message", receiveMessage);
@@ -100,7 +116,7 @@ const page = () => {
     return () => {
       socket.off("receive-message", receiveMessage);
     };
-  }, [activeConversation]);
+  }, [activeConversation?._id]);
 
   useEffect(() => {
     const seenHandler = ({ conversationId }: any) => {
@@ -123,20 +139,23 @@ const page = () => {
 
   // Search by username or full name
   const filtered = conversations.filter((c: any) => {
-    const other = c.participants.find((p: any) => p._id !== user._id);
+    const other = c.participants?.find((p: any) => p._id !== user?._id);
+
+    if (!other) return false;
+
+    const searchText = search.toLowerCase();
+
     return (
-      other.username.toLowerCase().includes(search.toLowerCase()) ||
-      other.fullName.toLowerCase().includes(search.toLowerCase())
+      other.username?.toLowerCase().includes(searchText) ||
+      other.fullName?.toLowerCase().includes(searchText)
     );
   });
-
   // Calculate total unread messages
   const totalUnread = 0;
 
   return (
     <div className="bg-ig-surface min-h-screen">
       <Sidebar />
-
       <div
         className="md:pl-[72px] xl:pl-[244px] pb-[50px] md:pb-0"
         style={{ height: "100dvh" }}
@@ -174,7 +193,7 @@ const page = () => {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search"
+                  placeholder={t("search")}
                   className="flex-1 bg-transparent text-sm text-ig-text placeholder:text-ig-muted outline-none"
                 />
               </div>
@@ -183,7 +202,7 @@ const page = () => {
             {/* Tabs */}
             <div className="flex border-b border-ig-border shrink-0">
               <button className="flex-1 py-2 text-sm font-semibold text-ig-text border-b-2 border-ig-text">
-                Messages
+                {t("messages")}
                 {totalUnread > 0 && (
                   <span className="ml-2 bg-[#ed4956] text-white text-[10px] font-bold rounded-full w-4 h-4 inline-flex items-center justify-center">
                     {totalUnread}
@@ -192,7 +211,7 @@ const page = () => {
               </button>
 
               <button className="flex-1 py-2 text-sm text-ig-muted hover:text-ig-text transition-colors">
-                Requests
+                {t("messageRequests")}
               </button>
             </div>
 
@@ -201,7 +220,7 @@ const page = () => {
               {filtered.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 p-6 text-ig-muted">
                   <Search size={22} />
-                  <p>No results found</p>
+                  <p>{t("noResultsFound")}</p>
                 </div>
               ) : (
                 filtered.map((conversation) => (
@@ -209,6 +228,8 @@ const page = () => {
                     key={conversation._id}
                     conversation={conversation}
                     active={conversation._id === activeConversation?._id}
+                    currentUserId={user._id}
+                    locale={locale}
                     onClick={() => openConversation(conversation)}
                   />
                 ))
@@ -236,30 +257,30 @@ const page = () => {
                 </div>
 
                 <h2 className="text-xl font-light text-ig-text">
-                  Your messages
+                  {t("yourMessages")}
                 </h2>
 
                 <p className="text-sm text-ig-muted max-w-[280px]">
-                  Send private photos and messages to a friend or group.
+                  {t("sendPrivateMessages")}
                 </p>
 
-                <button
-                  className="px-4 py-2 bg-[#0095f6] text-white text-sm font-semibold rounded-lg hover:bg-[#1877f2] transition-colors disabled:opacity-50"
-                >
-                  Send message
+                <button className="px-4 py-2 bg-[#0095f6] text-white text-sm font-semibold rounded-lg hover:bg-[#1877f2] transition-colors disabled:opacity-50">
+                  {t("sendMessage")}
                 </button>
               </div>
             )}
           </div>
         </div>
       </div>
-
       <MobileNav />
     </div>
   );
 };
 
 function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
+  const t = useTranslations("Common");
+  const locale = useLocale();
+
   const participant = conv.participants.find((p: any) => p._id !== user._id);
   const [rewriting, setrewriting] = useState(false);
   const [input, setInput] = useState("");
@@ -268,21 +289,28 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
   const typingRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showAiMenu, setShowAiMenu] = useState(false);
   const aiMenuRef = useRef<HTMLDivElement>(null);
-  
-   useEffect(() => {
-    socket.on("typing", () => {
-      setTyping(true);
-    });
 
-    socket.on("stop-typing", () => {
-      setTyping(false);
-    });
+  useEffect(() => {
+    const handleTyping = ({ conversationId }: any) => {
+      if (conversationId === conv._id) {
+        setTyping(true);
+      }
+    };
+
+    const handleStopTyping = ({ conversationId }: any) => {
+      if (conversationId === conv._id) {
+        setTyping(false);
+      }
+    };
+
+    socket.on("typing", handleTyping);
+    socket.on("stop-typing", handleStopTyping);
 
     return () => {
-      socket.off("typing");
-      socket.off("stop-typing");
+      socket.off("typing", handleTyping);
+      socket.off("stop-typing", handleStopTyping);
     };
-  }, []);
+  }, [conv._id]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -298,7 +326,7 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
     };
   }, []);
 
-   const rewriteMessage = async (tone: string) => {
+  const rewriteMessage = async (tone: string) => {
     if (!input.trim()) return;
     try {
       setrewriting(true);
@@ -313,7 +341,7 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
       setrewriting(false);
     }
   };
- 
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
@@ -328,18 +356,19 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
   const send = async () => {
     const text = input.trim();
 
-    if (!text) return;
+    if (!text || rewriting) return;
 
     try {
+      await axiosInstance.post(`/conversation/${conv._id}/message`, { text });
+
       setInput("");
 
-      await axiosInstance.post(`/conversation/${conv._id}/message`, {
-        text: input,
+      socket.emit("stop-typing", {
+        conversationId: conv._id,
+        userId: user._id,
       });
-
-      // Socket will append it automatically
-    } catch (err) {
-      console.log(err);
+    } catch (error) {
+      console.error("Message sending error:", error);
     }
   };
 
@@ -366,7 +395,7 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
             <button
               onClick={onBack}
               className="mr-1 text-ig-text hover:opacity-60"
-              aria-label="Back to conversations"
+              aria-label={t("backToConversations")}
             >
               <ChevronLeft size={24} strokeWidth={1.5} />
             </button>
@@ -377,31 +406,29 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
             className="flex items-center gap-3"
           >
             <div className="relative">
-            <img
-              src={participant.profilePicture}
-              alt={participant.username}
-              className="w-10 h-10 rounded-full object-cover"
-            />
-            <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />
+              <img
+                src={participant.profilePicture}
+                alt={participant.username}
+                className="w-10 h-10 rounded-full object-cover"
+              />
+              <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />
             </div>
 
             <div>
               <p className="text-sm font-semibold text-ig-text">
                 {participant.username}
               </p>
-              <p className="text-xs text-ig-muted">Demo conversation</p>
+              <p className="text-xs text-ig-muted">{t("demoConversation")}</p>
             </div>
           </Link>
         </div>
 
         <div className="flex items-center gap-4">
-          <button className="text-ig-text hover:opacity-60 transition-opacity" >
+          <button className="text-ig-text hover:opacity-60 transition-opacity">
             <Phone size={22} strokeWidth={1.5} />
           </button>
 
-          <button
-            className="text-ig-text hover:opacity-60 transition-opacity"
-          >
+          <button className="text-ig-text hover:opacity-60 transition-opacity">
             <Video size={22} strokeWidth={1.5} />
           </button>
 
@@ -431,13 +458,13 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
             href={`/profile/${participant.username}`}
             className="mt-1 px-4 py-1.5 text-sm font-semibold text-ig-text bg-ig-hover rounded-lg hover:bg-ig-border transition-colors"
           >
-            View profile
+            {t("viewProfile")}
           </Link>
         </div>
 
         {groupedMessages.length === 0 && (
           <p className="text-center text-sm text-ig-muted py-4">
-            No messages yet. Say hello!
+            {t("noMessagesYet")}
           </p>
         )}
 
@@ -447,7 +474,7 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
               <div className="flex-1 h-px bg-ig-border" />
 
               <span className="text-xs text-ig-muted">
-                {new Date(date).toLocaleDateString("en-US", {
+                {new Date(date).toLocaleDateString(locale, {
                   weekday: "long",
                   month: "short",
                   day: "numeric",
@@ -497,12 +524,12 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
       <div className="border-t border-ig-border px-4 py-3 flex items-center gap-3 bg-ig-surface shrink-0">
         <button
           type="button"
-          title="Emoji picker can be added later"
+          title={t("emojiPickerLater")}
           className="text-[#0095f6] hover:opacity-70 transition-opacity shrink-0"
         >
           <Smile size={22} />
         </button>
-        
+
         <div className="relative" ref={aiMenuRef}>
           <button
             type="button"
@@ -516,15 +543,15 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
           {showAiMenu && (
             <div className="absolute bottom-10 left-0 z-50 w-48 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl animate-in fade-in zoom-in-95 duration-150">
               <div className="border-b px-3 py-2 text-xs font-semibold text-gray-500">
-                Rewrite with AI
+                {t("rewriteWithAI")}
               </div>
 
               {[
-                { tone: "friendly", icon: "😊", label: "Friendly" },
-                { tone: "casual", icon: "😎", label: "Casual" },
-                { tone: "professional", icon: "💼", label: "Professional" },
-                { tone: "funny", icon: "😂", label: "Funny" },
-                { tone: "romantic", icon: "❤️", label: "Romantic" },
+                { tone: "friendly", icon: "😊", label: t("friendly") },
+                { tone: "casual", icon: "😎", label: t("casual") },
+                { tone: "professional", icon: "💼", label: t("professional") },
+                { tone: "funny", icon: "😂", label: t("funny") },
+                { tone: "romantic", icon: "❤️", label: t("romantic") },
               ].map((item) => (
                 <button
                   key={item.tone}
@@ -548,13 +575,13 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
           <input
             type="text"
             value={input}
-            onChange={(e) =>{
+            onChange={(e) => {
               setInput(e.target.value);
-              socket.emit("typing",{
-                conversationId:conv._id,
-                userId:user._id,
+              socket.emit("typing", {
+                conversationId: conv._id,
+                userId: user._id,
               });
-              if(typingRef.current){
+              if (typingRef.current) {
                 clearTimeout(typingRef.current);
               }
 
@@ -564,11 +591,12 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
                   userId: user._id,
                 });
               }, 1000);
-              
             }}
             onKeyDown={handleKeyDown}
             disabled={rewriting}
-            placeholder={rewriting ? "AI is rewriting..." : "Message..."}
+            placeholder={
+              rewriting ? t("aiRewriting") : t("messagePlaceholder")
+            }
             className="flex-1 min-w-0 bg-transparent text-sm text-ig-text placeholder:text-ig-muted outline-none"
           />
 
@@ -578,12 +606,12 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
               onClick={send}
               className="text-sm font-semibold text-[#0095f6] hover:text-[#1877f2] shrink-0"
             >
-              Send
+              {t("send")}
             </button>
           ) : (
             <button
               type="button"
-              title="Voice messages can be added later"
+              title={t("voiceMessagesLater")}
               className="text-[#0095f6] hover:opacity-70 shrink-0"
             >
               <Mic size={18} />
@@ -595,7 +623,7 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
           <>
             <button
               type="button"
-              title="Image sharing can be added later"
+              title={t("imageSharingLater")}
               className="text-ig-text hover:opacity-60 shrink-0"
             >
               <ImageIcon size={22} strokeWidth={1.5} />
@@ -603,7 +631,7 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
 
             <button
               type="button"
-              title="Quick reactions can be added later"
+              title={t("quickReactionsLater")}
               className="text-ig-text hover:opacity-60 shrink-0"
             >
               <Heart size={22} strokeWidth={1.5} />
@@ -626,7 +654,8 @@ function MessageBubble({
   participant: any;
   userId: string;
 }) {
-  const isMe = msg.senderId === userId;
+  const senderId = msg.sender?._id || msg.sender || msg.senderId;
+  const isMe = String(senderId) === String(userId);
   const [reaction, setReaction] = useState(msg.reactionEmoji ?? "");
   const emojis = ["❤️", "😂", "😮", "😢", "😡", "👍"];
   return (
@@ -635,7 +664,7 @@ function MessageBubble({
     >
       {!isMe && (
         <img
-          src={participant?.profilePic}
+          src={participant?.profilePicture || "/default-avatar.png"}
           alt={participant?.username}
           className="w-7 h-7 rounded-full object-cover shrink-0 mb-0.5"
         />
@@ -686,7 +715,7 @@ function MessageBubble({
       {/* Read receipt */}
       {isMe && (
         <span className="text-[10px] text-ig-muted mb-1 self-end">
-          {msg.seen ? (
+          {msg.isSeen ? (
             <CheckCheck size={13} className="text-[#0095f6]" />
           ) : (
             <Check size={13} className="text-ig-muted" />
@@ -701,26 +730,39 @@ function ConversationItem({
   conversation,
   active,
   onClick,
+  currentUserId,
+  locale,
 }: {
-  conversation: Conversation;
+  conversation: any;
   active: boolean;
   onClick: () => void;
+  currentUserId: string;
+  locale: string;
 }) {
-  const participant = conversation.participant;
+  const t = useTranslations("Common");
+  const participant = conversation.participants?.find(
+    (p: any) => String(p._id) !== String(currentUserId),
+  );
 
-  // Get the latest message
-  const messages = conversation.messages;
-  const last = messages[messages.length - 1];
+  const last = conversation.lastMessage;
 
-  // Check who sent the latest message
-  const isMe = last ? last.senderId === "current_user" : false;
+  const isMe =
+    last?.sender &&
+    String(last.sender._id || last.sender) === String(currentUserId);
 
-  // Prepare the message preview
   const preview = last
-    ? isMe
-      ? `You: ${last.text}`
-      : last.text
-    : "Start a conversation";
+    ? `${isMe ? t("youPrefix") : ""}${last.text || t("sentAttachment")}`
+    : t("startConversation");
+
+  const time = conversation.lastMessageAt
+    ? new Date(conversation.lastMessageAt).toLocaleTimeString(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
+
+  if (!participant) return null;
+
   return (
     <button
       type="button"
@@ -730,52 +772,23 @@ function ConversationItem({
       }`}
     >
       {/* Profile picture */}
-      <div className="relative shrink-0">
-        <img
-          src={participant.profilePic}
-          alt={participant.username}
-          className="w-14 h-14 rounded-full object-cover"
-        />
-
-        {/* Online indicator */}
-        <span className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white" />
-      </div>
+      <img
+        src={participant.profilePicture || "/default-avatar.png"}
+        alt={participant.username}
+        className="w-14 h-14 rounded-full object-cover shrink-0"
+      />
 
       {/* Conversation information */}
       <div className="flex-1 min-w-0">
-        {/* Username and time */}
         <div className="flex items-center justify-between gap-2">
-          <span
-            className={`text-sm text-ig-text truncate ${
-              conversation.unread > 0 ? "font-semibold" : ""
-            }`}
-          >
+          <span className="text-sm text-ig-text truncate">
             {participant.username}
           </span>
 
-          <span className="text-xs text-ig-muted shrink-0">
-            {last ? formatMessageTime(last.sentAt) : ""}
-          </span>
+          <span className="text-xs text-ig-muted shrink-0">{time}</span>
         </div>
 
-        {/* Last message and unread count */}
-        <div className="flex items-center justify-between gap-2 mt-0.5">
-          <p
-            className={`text-sm truncate ${
-              conversation.unread > 0
-                ? "text-ig-text font-medium"
-                : "text-ig-muted"
-            }`}
-          >
-            {preview}
-          </p>
-
-          {conversation.unread > 0 && (
-            <span className="shrink-0 w-5 h-5 bg-[#0095f6] text-white text-[11px] font-bold rounded-full flex items-center justify-center">
-              {conversation.unread}
-            </span>
-          )}
-        </div>
+        <p className="text-sm text-ig-muted truncate mt-0.5">{preview}</p>
       </div>
     </button>
   );

@@ -1,12 +1,15 @@
 "use client";
+
 import { useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { suggestedUsers } from "@/lib/mock-data";
 import useAuthStore from "@/store/authStore";
 
 const RightSidebar = () => {
-  const [followed, setFollowed] = useState<Record<string, boolean>>({});
+  const t = useTranslations("Common");
 
+  const [followed, setFollowed] = useState<Record<string, boolean>>({});
   const user = useAuthStore((state) => state.user);
 
   const toggleFollow = (id: string) => {
@@ -21,12 +24,13 @@ const RightSidebar = () => {
             <div className="w-full h-full rounded-full bg-ig-surface p-[1px]">
               <img
                 src={user?.profilePicture || "/default-avatar.png"}
-                alt={user?.username || "User"}
+                alt={user?.username || t("user")}
                 className="w-full h-full rounded-full object-cover"
               />
             </div>
           </div>
         </Link>
+
         <div className="flex-1 min-w-0">
           <Link
             href="/profile"
@@ -34,25 +38,28 @@ const RightSidebar = () => {
           >
             <span>{user?.username}</span>
           </Link>
-          <p className="text-sm text-ig-muted truncate">
-            {user?.fullName}
-          </p>
+          <p className="text-sm text-ig-muted truncate">{user?.fullName}</p>
         </div>
+
         <Link
           href="/login"
           className="text-xs font-semibold text-[#0095f6] hover:text-[#1877f2] transition-colors shrink-0"
         >
-          Switch
+          {t("switchAccount")}
         </Link>
       </div>
+
       {/* Suggested */}
       <div className="flex items-center justify-between mb-3 px-1">
-        <p className="text-sm font-semibold text-ig-muted">Suggested for you</p>
+        <p className="text-sm font-semibold text-ig-muted">
+          {t("suggestedForYou")}
+        </p>
+
         <Link
           href="/explore"
           className="text-xs font-semibold text-ig-text hover:opacity-70"
         >
-          See All
+          {t("seeAll")}
         </Link>
       </div>
 
@@ -68,6 +75,7 @@ const RightSidebar = () => {
                 />
               </div>
             </Link>
+
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1">
                 <Link
@@ -76,6 +84,7 @@ const RightSidebar = () => {
                 >
                   {user.username}
                 </Link>
+
                 {user.isVerified && (
                   <svg
                     width="10"
@@ -87,12 +96,14 @@ const RightSidebar = () => {
                   </svg>
                 )}
               </div>
+
               <p className="text-xs text-ig-muted truncate">
                 {user.followers.length > 0
-                  ? `Followed by ${user.followers.length} people`
-                  : "Suggested for you"}
+                  ? t("followedBy", { count: user.followers.length })
+                  : t("suggestedForYou")}
               </p>
             </div>
+
             <button
               onClick={() => toggleFollow(user._id)}
               className={`text-xs font-semibold transition-colors shrink-0 ${
@@ -101,34 +112,36 @@ const RightSidebar = () => {
                   : "text-[#0095f6] hover:text-[#1877f2] dark:text-[#38b6ff] dark:hover:text-[#5cc8ff]"
               }`}
             >
-              {followed[user._id] ? "Following" : "Follow"}
+              {followed[user._id] ? t("following") : t("follow")}
             </button>
           </div>
         ))}
       </div>
+
       {/* Footer */}
       <div className="mt-6 px-1">
         <div className="flex flex-wrap gap-x-2 gap-y-1 mb-3">
           {[
-            "About",
-            "Help",
-            "Press",
-            "API",
-            "Jobs",
-            "Privacy",
-            "Terms",
-            "Locations",
-            "Language",
+            "about",
+            "help",
+            "press",
+            "api",
+            "jobs",
+            "privacy",
+            "terms",
+            "locations",
+            "language",
           ].map((item) => (
             <a
               key={item}
               href="#"
               className="text-[11px] text-ig-muted hover:underline"
             >
-              {item}
+              {t(item)}
             </a>
           ))}
         </div>
+
         <p className="text-[11px] text-ig-muted uppercase tracking-wide">
           &copy; 2026 Instagram from Meta
         </p>

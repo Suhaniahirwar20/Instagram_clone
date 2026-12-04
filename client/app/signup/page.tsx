@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "lucide-react";
 import axiosInstance from "@/lib/axios";
 import useAuthStore from "@/store/authStore";
 import { toast } from "@/components/ui/toast";
+import { useTranslations } from "next-intl";
 
 interface FormData {
   email: string;
@@ -22,6 +23,7 @@ interface FormErrors {
   password?: string;
 }
 const PAGE = () => {
+  const t = useTranslations("Common");
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -39,14 +41,13 @@ const PAGE = () => {
 
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
-    if (!formData.email)
-      newErrors.email = "Enter a valid email address or phone number.";
-    if (!formData.fullName) newErrors.fullName = "Enter your full name.";
+    if (!formData.email) newErrors.email = t("enterValidEmail");
+    if (!formData.fullName) newErrors.fullName = t("enterFullName");
     if (!formData.username || formData.username.length < 3) {
-      newErrors.username = "Username must be at least 3 characters.";
+      newErrors.username = t("usernameMinLength");
     }
     if (!formData.password || formData.password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters.";
+      newErrors.password = t("passwordMinLength");
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -66,14 +67,14 @@ const PAGE = () => {
     setLoading(true);
     try {
       const res = await axiosInstance.post("/auth/register", {
-  ...formData,
-  email: formData.email.trim().toLowerCase(),
-  fullName: formData.fullName.trim(),
-  username: formData.username.trim(),
-});
+        ...formData,
+        email: formData.email.trim().toLowerCase(),
+        fullName: formData.fullName.trim(),
+        username: formData.username.trim(),
+      });
 
       if (!res.data.success) {
-        throw new Error(res.data.message || "Registration failed");
+        throw new Error(res.data.message || t("registrationFailed"));
       }
 
       login({
@@ -83,7 +84,7 @@ const PAGE = () => {
 
       toast.add({
         type: "success",
-        title: "Registered successfully",
+        title: t("registeredSuccessfully"),
       });
 
       router.push("/");
@@ -93,7 +94,7 @@ const PAGE = () => {
         description:
           error.response?.data?.message ||
           error.message ||
-          "Registration failed",
+          t("registrationFailed"),
         priority: "high",
       });
     } finally {
@@ -118,7 +119,7 @@ const PAGE = () => {
           </h1>
 
           <p className="text-base font-semibold text-ig-muted text-center leading-tight mb-5">
-            Sign up to see photos and videos from your friends.
+            {t("signupHeading")}
           </p>
 
           {/* Facebook button */}
@@ -126,14 +127,14 @@ const PAGE = () => {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
               <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
             </svg>
-            Log in with Facebook
+            {t("facebookSignup")}
           </button>
 
           {/* Divider */}
           <div className="flex items-center gap-4 mb-4">
             <div className="flex-1 h-px bg-ig-border" />
             <span className="text-[13px] font-semibold text-ig-muted tracking-widest">
-              OR
+              {t("or")}
             </span>
             <div className="flex-1 h-px bg-ig-border" />
           </div>
@@ -144,7 +145,7 @@ const PAGE = () => {
               <input
                 type="email"
                 name="email"
-                placeholder="Mobile number or email"
+                placeholder={t("mobileOrEmail")}
                 value={formData.email}
                 onChange={handleChange}
                 required
@@ -166,7 +167,7 @@ const PAGE = () => {
               <input
                 type="text"
                 name="fullName"
-                placeholder="Full name"
+                placeholder={t("fullName")}
                 value={formData.fullName}
                 onChange={handleChange}
                 required
@@ -188,7 +189,7 @@ const PAGE = () => {
               <input
                 type="text"
                 name="username"
-                placeholder="Username"
+                placeholder={t("username")}
                 value={formData.username}
                 onChange={handleChange}
                 required
@@ -213,7 +214,7 @@ const PAGE = () => {
                 <input
                   type={showPassword ? "text" : "password"}
                   name="password"
-                  placeholder="Password"
+                  placeholder={t("password")}
                   value={formData.password}
                   onChange={handleChange}
                   required
@@ -243,24 +244,23 @@ const PAGE = () => {
 
             {/* Terms */}
             <p className="text-[11px] text-ig-muted text-center leading-tight mt-2">
-              People who use our service may have uploaded your contact
-              information to Instagram.{" "}
+              {t("contactInfoNotice")}{" "}
               <a href="#" className="text-ig-blue hover:underline">
-                Learn more
+                {t("learnMore")}
               </a>
             </p>
             <p className="text-[11px] text-ig-muted text-center leading-tight">
-              By signing up, you agree to our{" "}
+              {t("agreeToTerms")}{" "}
               <a href="#" className="text-ig-blue hover:underline">
-                Terms
+                {t("terms")}
               </a>
               ,{" "}
               <a href="#" className="text-ig-blue hover:underline">
-                Privacy Policy
+                {t("privacyPolicy")}
               </a>{" "}
               and{" "}
               <a href="#" className="text-ig-blue hover:underline">
-                Cookies Policy
+                {t("cookiesPolicy")}
               </a>
               .
             </p>
@@ -291,10 +291,10 @@ const PAGE = () => {
                       d="M4 12a8 8 0 018-8v8H4z"
                     />
                   </svg>
-                  Signing up…
+                  {t("signingUp")}
                 </span>
               ) : (
-                "Sign up"
+                t("signUp")
               )}
             </button>
           </form>
@@ -303,19 +303,19 @@ const PAGE = () => {
         {/* Log in card */}
         <div className="bg-ig-surface border border-ig-border rounded-sm py-4 text-center">
           <p className="text-sm text-ig-text">
-            Have an account?{" "}
+            {t("haveAccount")}{" "}
             <Link
               href="/login"
               className="text-[#0095f6] font-semibold hover:text-[#1877f2] dark:text-[#38b6ff] dark:hover:text-[#5cc8ff]"
             >
-              Log in
+              {t("logIn")}
             </Link>
           </p>
         </div>
 
         {/* App stores */}
         <div className="mt-1 text-center">
-          <p className="text-sm text-ig-text mb-4">Get the app.</p>
+          <p className="text-sm text-ig-text mb-4">{t("getTheApp")}</p>
           <div className="flex justify-center gap-2">
             <div className="border border-ig-text rounded-lg px-3 py-1 flex items-center gap-2">
               <svg
@@ -329,7 +329,7 @@ const PAGE = () => {
               </svg>
               <div className="text-left">
                 <p className="text-[8px] text-ig-text leading-none">
-                  Download on the
+                  {t("downloadOn")}
                 </p>
                 <p className="text-[12px] font-semibold text-ig-text leading-tight">
                   App Store
@@ -348,7 +348,7 @@ const PAGE = () => {
               </svg>
               <div className="text-left">
                 <p className="text-[8px] text-ig-text leading-none">
-                  Get it on
+                  {t("getItOn")}
                 </p>
                 <p className="text-[12px] font-semibold text-ig-text leading-tight">
                   Google Play
@@ -364,14 +364,14 @@ const PAGE = () => {
         <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mb-2">
           {[
             "Meta",
-            "About",
-            "Blog",
-            "Jobs",
-            "Help",
+            t("footerAbout"),
+            t("blog"),
+            t("footerJobs"),
+            t("footerHelp"),
             "API",
-            "Privacy",
-            "Terms",
-            "Locations",
+            t("footerPrivacy"),
+            t("footerTerms"),
+            t("footerLocations"),
           ].map((item) => (
             <a
               key={item}
@@ -383,7 +383,7 @@ const PAGE = () => {
           ))}
         </div>
         <p className="text-[12px] text-ig-muted">
-          &copy; 2024 Instagram from Meta
+          {t("allRightsReserved")}
         </p>
       </footer>
     </div>

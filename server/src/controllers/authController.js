@@ -712,70 +712,19 @@ export const logout = async (req, res) => {
 
 export const me = async (req, res) => {
   try {
-    res.status(200).json({
+    // Prevent the browser from caching user account information.
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    res.set("Pragma", "no-cache");
+    res.set("Expires", "0");
+
+    return res.status(200).json({
       success: true,
       user: req.user,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Get current user error:", error);
+
     return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
-
-export const getProfileByUsername = async (req, res) => {
-  try {
-    const { username } = req.params;
-    const user = await User.findOne({ username }).select("-password");
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    const posts = await Post.find({
-      user: user._id,
-      isDeleted: false,
-    })
-      .sort({ createdAt: -1 })
-      .lean();
-
-    const postIds = posts.map((post) => post._id);
-
-    const likes = await Like.find({
-      post: { $in: postIds },
-    }).populate("user", "username fullName profilePicture");
-
-    const likesMap = {};
-
-    likes.forEach((like) => {
-      const postId = like.post.toString();
-
-      if (!likesMap[postId]) {
-        likesMap[postId] = [];
-      }
-
-      likesMap[postId].push(like);
-    });
-
-    const postsWithLikes = posts.map((post) => ({
-      ...post,
-      likes: likesMap[post._id.toString()] || [],
-    }));
-
-    res.status(200).json({
-      success: true,
-      user,
-      posts: postsWithLikes,
-    });
-  } catch (error) {
-    console.log(error);
-
-    res.status(500).json({
       success: false,
       message: error.message,
     });

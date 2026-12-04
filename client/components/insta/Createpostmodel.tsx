@@ -6,6 +6,7 @@ import { uploadImage } from "@/lib/imgbbService";
 import axiosInstance from "@/lib/axios";
 import { toast } from "../ui/toast";
 import useAuthStore from "@/store/authStore";
+import { useTranslations } from "next-intl";
 
 type Stage = "select" | "crop" | "share";
 type AspectRatio = "original" | "1:1" | "4:5" | "16:9";
@@ -21,11 +22,37 @@ const sampleImages = [
   "https://images.pexels.com/photos/3408744/pexels-photo-3408744.jpeg?auto=compress&cs=tinysrgb&w=300",
 ];
 
-const aspectOptions: { label: string; value: AspectRatio; css: string }[] = [
-  { label: "Original", value: "original", css: "" },
-  { label: "1 : 1", value: "1:1", css: "aspect-square" },
-  { label: "4 : 5", value: "4:5", css: "aspect-[4/5]" },
-  { label: "16 : 9", value: "16:9", css: "aspect-video" },
+type AspectTranslationKey =
+  | "original"
+  | "squareRatio"
+  | "portraitRatio"
+  | "landscapeRatio";
+
+const aspectOptions: {
+  value: AspectRatio;
+  css: string;
+  translationKey: AspectTranslationKey;
+}[] = [
+  {
+    value: "original",
+    css: "",
+    translationKey: "original",
+  },
+  {
+    value: "1:1",
+    css: "aspect-square",
+    translationKey: "squareRatio",
+  },
+  {
+    value: "4:5",
+    css: "aspect-[4/5]",
+    translationKey: "portraitRatio",
+  },
+  {
+    value: "16:9",
+    css: "aspect-video",
+    translationKey: "landscapeRatio",
+  },
 ];
 
 interface CreatePostModalProps {
@@ -33,6 +60,7 @@ interface CreatePostModalProps {
 }
 
 const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
+  const t = useTranslations("Common");
   const [stage, setStage] = useState<Stage>("select");
   const [image, setImage] = useState<string | null>(null);
   const [ratio, setRatio] = useState<AspectRatio>("1:1");
@@ -52,7 +80,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
     if (!caption.trim()) {
       toast.add({
         type: "error",
-        title: "Write a caption first",
+        title: t("writeCaptionFirst"),
       });
       return;
     }
@@ -72,7 +100,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
         title:
           error.response?.data?.message ||
           error.message ||
-          "Failed to enhance caption",
+          t("failedToEnhanceCaption"),
       });
     } finally {
       setEnhancedCaption(false);
@@ -85,7 +113,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
     if (!file.type.startsWith("image/")) {
       toast.add({
         type: "error",
-        title: "Please select a valid image",
+        title: t("selectValidImage"),
       });
       return;
     }
@@ -93,7 +121,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
     if (file.size > 10 * 1024 * 1024) {
       toast.add({
         type: "error",
-        title: "Image size must be less than 10MB",
+        title: t("imageSizeLimit"),
       });
       return;
     }
@@ -107,7 +135,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
     try {
       const response = await fetch(url);
       if (!response.ok) {
-        throw new Error("Unable to fetch sample image");
+        throw new Error(t("unableToFetchSampleImage"));
       }
       const blob = await response.blob();
 
@@ -121,7 +149,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
 
       toast.add({
         type: "error",
-        title: "Unable to load sample image",
+        title: t("unableToLoadSampleImage"),
       });
     }
   };
@@ -153,7 +181,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
     if (!selectedFile) {
       toast.add({
         type: "error",
-        title: "Please select an image first",
+        title: t("selectImageFirst"),
       });
       return;
     }
@@ -176,13 +204,13 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
       });
 
       if (!res.data.success) {
-        throw new Error(res.data.message || "Failed to create post");
+        throw new Error(res.data.message || t("failedToCreatePost"));
       }
 
       // Step 3: Show success
       toast.add({
         type: "success",
-        title: "Posted Successfully",
+        title: t("postedSuccessfully"),
       });
 
       setShared(true);
@@ -205,7 +233,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
         title:
           error.response?.data?.message ||
           error.message ||
-          "Unable to publish post",
+          t("unableToPublishPost"),
       });
     } finally {
       setSharing(false);
@@ -213,9 +241,9 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
   };
   const imgClass = aspectOptions.find((o) => o.value === ratio)?.css ?? "";
   const title = {
-    select: "Create new post",
-    crop: "Crop",
-    share: "Create new post",
+    select: t("createNewPost"),
+    crop: t("crop"),
+    share: t("createNewPost"),
   }[stage];
 
   const handleBack = () => {
@@ -236,6 +264,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
         <div className="flex items-center justify-between px-4 py-3 border-b border-ig-border shrink-0">
           <button
             onClick={handleBack}
+            aria-label={stage === "select" ? t("close") : t("goBack")}
             className="p-1 text-ig-text hover:opacity-60 transition-opacity"
           >
             {stage === "select" ? (
@@ -252,7 +281,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
               onClick={() => setStage("share")}
               className="text-sm font-semibold text-[#0095f6] hover:text-[#1877f2] transition-colors"
             >
-              Next
+              {t("next")}
             </button>
           ) : (
             <button
@@ -260,7 +289,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
               disabled={sharing || shared}
               className="text-sm font-semibold text-[#0095f6] hover:text-[#1877f2] disabled:opacity-50 transition-colors"
             >
-              {shared ? "Shared!" : sharing ? "Sharing…" : "Share"}
+              {shared ? t("shared") : sharing ? t("sharing") : t("share")}
             </button>
           )}
         </div>
@@ -290,9 +319,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                   />
                 </div>
                 <p className="text-xl text-ig-text">
-                  {dragging
-                    ? "Drop your photo here"
-                    : "Drag photos and videos here"}
+                  {dragging ? t("dropPhotoHere") : t("dragPhotosVideosHere")}
                 </p>
                 <input
                   ref={fileRef}
@@ -308,12 +335,12 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                   }}
                   className="px-5 py-2 bg-[#0095f6] text-white text-sm font-semibold rounded-lg hover:bg-[#1877f2] transition-colors"
                 >
-                  Select from computer
+                  {t("selectFromComputer")}
                 </button>
               </div>
               <div className="p-4">
                 <p className="text-sm font-semibold text-ig-text mb-3">
-                  Or choose a sample photo
+                  {t("chooseSamplePhoto")}
                 </p>
                 <div className="grid grid-cols-4 gap-1">
                   {sampleImages.map((url, i) => (
@@ -346,13 +373,13 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                 >
                   <img
                     src={image}
-                    alt="preview"
+                    alt={t("imagePreview")}
                     className="w-full h-full object-cover"
                   />
                 </div>
               </div>
               <div className="flex items-center justify-center gap-2 p-4 border-t border-ig-border">
-                {aspectOptions.map(({ label, value }) => (
+                {aspectOptions.map(({ value, translationKey }) => (
                   <button
                     key={value}
                     onClick={() => setRatio(value)}
@@ -362,7 +389,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                         : "bg-ig-hover text-ig-muted hover:bg-ig-border"
                     }`}
                   >
-                    {label}
+                    {t(translationKey)}
                   </button>
                 ))}
               </div>
@@ -376,7 +403,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
               <div className="bg-black md:w-[52%] flex items-center justify-center shrink-0 min-h-[260px]">
                 <img
                   src={image}
-                  alt="preview"
+                  alt={t("imagePreview")}
                   className="w-full max-h-[540px] object-contain"
                 />
               </div>
@@ -387,7 +414,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                 <div className="p-4 flex gap-3">
                   <img
                     src={user?.profilePicture || "/default-avatar.png"}
-                    alt={user?.username || "User"}
+                    alt={user?.username || t("user")}
                     className="w-8 h-8 rounded-full object-cover shrink-0"
                   />
                   <div className="flex-1">
@@ -401,14 +428,14 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                       className="text-xs font-semibold text-[#0095f6] hover:text-[#1877f2] disabled:opacity-50 bg-gray-200 p-2 rounded-xl mb-2"
                     >
                       {enhancedCaption
-                        ? "Enhancing..."
-                        : "✨ Enhance caption with AI"}
+                        ? t("enhancing")
+                        : "✨ " + t("enhanceCaptionWithAI")}
                     </button>
 
                     <textarea
                       value={caption}
                       onChange={(e) => setCaption(e.target.value)}
-                      placeholder="Write a caption…"
+                      placeholder={t("writeCaptionPlaceholder")}
                       rows={5}
                       maxLength={2200}
                       className="w-full text-sm text-ig-text placeholder:text-ig-muted outline-none resize-none"
@@ -427,7 +454,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="Add location"
+                    placeholder={t("addLocation")}
                     className="text-sm text-ig-text placeholder:text-ig-muted outline-none flex-1 bg-transparent"
                   />
                   <MapPin size={18} className="text-ig-muted shrink-0" />
@@ -439,7 +466,9 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                     onClick={() => setAccessOpen((o) => !o)}
                     className="flex items-center justify-between w-full px-4 py-3"
                   >
-                    <span className="text-sm text-ig-text">Accessibility</span>
+                    <span className="text-sm text-ig-text">
+                      {t("accessibility")}
+                    </span>
                     <ChevronDown
                       size={18}
                       className={`text-ig-muted transition-transform duration-200 ${accessOpen ? "rotate-180" : ""}`}
@@ -448,12 +477,11 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                   {accessOpen && (
                     <div className="px-4 pb-4">
                       <p className="text-xs text-ig-muted mb-2">
-                        Alt text describes your photo for people with visual
-                        impairments.
+                        {t("altTextDescription")}
                       </p>
                       <input
                         type="text"
-                        placeholder="Write alt text…"
+                        placeholder={t("writeAltText")}
                         className="w-full text-xs text-ig-text border border-ig-border rounded px-3 py-2 outline-none focus:border-ig-muted"
                       />
                     </div>
@@ -467,7 +495,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                     className="flex items-center justify-between w-full px-4 py-3"
                   >
                     <span className="text-sm text-ig-text">
-                      Advanced settings
+                      {t("advancedSettings")}
                     </span>
                     <ChevronDown
                       size={18}
@@ -478,12 +506,12 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                     <div className="px-4 pb-4 flex flex-col gap-4">
                       {[
                         {
-                          label: "Hide like and view counts",
-                          sub: "Only you will see the total number of likes and views on this post.",
+                          label: t("hideLikeViewCounts"),
+                          sub: t("hideLikeViewCountsDescription"),
                         },
                         {
-                          label: "Turn off commenting",
-                          sub: "You can change this later by going to the post.",
+                          label: t("turnOffCommenting"),
+                          sub: t("turnOffCommentingDescription"),
                         },
                       ].map(({ label, sub }) => (
                         <div
@@ -522,7 +550,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                       </svg>
                     </div>
                     <p className="text-lg font-semibold text-ig-text">
-                      Your post has been shared.
+                      {t("postSharedSuccess")}
                     </p>
                   </div>
                 )}

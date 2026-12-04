@@ -494,22 +494,41 @@ export const suggestedUsers: User[] = [
     mockUsers[6],
 ];
 
-export function formatTimeAgo(dateString: string): string {
+export function formatTimeAgo(date: string | Date, locale: string = "en") {
     const now = new Date();
-    const date = new Date(dateString);
-    const diffMs = now.getTime() - date.getTime();
-    const diffSec = Math.floor(diffMs / 1000);
-    const diffMin = Math.floor(diffSec / 60);
-    const diffHr = Math.floor(diffMin / 60);
-    const diffDays = Math.floor(diffHr / 24);
-    const diffWeeks = Math.floor(diffDays / 7);
+    const past = new Date(date);
+    const seconds = Math.floor((now.getTime() - past.getTime()) / 1000);
 
-    if (diffSec < 60) return `${diffSec}s`;
-    if (diffMin < 60) return `${diffMin}m`;
-    if (diffHr < 24) return `${diffHr}h`;
-    if (diffDays < 7) return `${diffDays}d`;
-    if (diffWeeks < 4) return `${diffWeeks}w`;
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const formatter = new Intl.RelativeTimeFormat(locale, {
+        numeric: "auto",
+    });
+
+    if (seconds < 60) {
+        return formatter.format(-seconds, "second");
+    }
+
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) {
+        return formatter.format(-minutes, "minute");
+    }
+
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) {
+        return formatter.format(-hours, "hour");
+    }
+
+    const days = Math.floor(hours / 24);
+    if (days < 30) {
+        return formatter.format(-days, "day");
+    }
+
+    const months = Math.floor(days / 30);
+    if (months < 12) {
+        return formatter.format(-months, "month");
+    }
+
+    const years = Math.floor(days / 365);
+    return formatter.format(-years, "year");
 }
 
 export function formatLikeCount(count: number): string {

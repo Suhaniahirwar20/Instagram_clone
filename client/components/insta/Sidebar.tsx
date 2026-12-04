@@ -24,8 +24,10 @@ import { useCreateModal } from "@/lib/createModelContext";
 import axiosInstance from "@/lib/axios";
 import useAuthStore from "@/store/authStore";
 import { toast } from "../ui/toast";
+import { useTranslations } from "next-intl";
 
 const Sidebar = () => {
+  const t = useTranslations("Common");
   const totalUnread = mockConversations.reduce((s, c) => s + c.unread, 0);
   const { theme, toggle } = useTheme();
   const pathname = usePathname();
@@ -34,18 +36,28 @@ const Sidebar = () => {
   const [loggingOut, setLoggingOut] = useState(false);
   const { open: openCreate } = useCreateModal();
 
-  const navItems = [
-    { label: "Home", icon: Home, href: "/", badge: 0 },
-    { label: "Search", icon: Search, href: "/search", badge: 0 },
-    { label: "Explore", icon: Compass, href: "/explore", badge: 0 },
-    { label: "Reels", icon: Film, href: "/reels", badge: 0 },
+  const navItems: {
+    key: "home" | "search" | "explore" | "reels" | "messages" | "notifications";
+    icon: typeof Home;
+    href: string;
+    badge: number;
+  }[] = [
+    { key: "home", icon: Home, href: "/", badge: 0 },
+    { key: "search", icon: Search, href: "/search", badge: 0 },
+    { key: "explore", icon: Compass, href: "/explore", badge: 0 },
+    { key: "reels", icon: Film, href: "/reels", badge: 0 },
     {
-      label: "Messages",
+      key: "messages",
       icon: MessageCircle,
       href: "/messages",
       badge: totalUnread,
     },
-    { label: "Notifications", icon: Heart, href: "/notifications", badge: 0 },
+    {
+      key: "notifications",
+      icon: Heart,
+      href: "/notifications",
+      badge: 0,
+    },
   ];
 
   const user = useAuthStore((state) => state.user);
@@ -76,13 +88,12 @@ const Sidebar = () => {
     if (serverLogoutSucceeded) {
       toast.add({
         type: "success",
-        title: "Logout successful",
+        title: t("logoutSuccess"),
       });
     } else {
       toast.add({
         type: "error",
-        description:
-          "Signed out locally, but server logout could not be confirmed.",
+        description: t("logoutServerUnconfirmed"),
       });
     }
   };
@@ -125,9 +136,9 @@ const Sidebar = () => {
         </Link>
 
         {/* Nav items */}
-        {navItems.map(({ label, icon: Icon, href, badge }) => (
+        {navItems.map(({ key, icon: Icon, href, badge }) => (
           <Link
-            key={label}
+            key={key}
             href={href}
             className={`flex items-center gap-4 px-3 py-3 rounded-lg hover:bg-ig-hover transition-colors ${isActive(href) ? "font-bold" : ""}`}
           >
@@ -146,7 +157,7 @@ const Sidebar = () => {
             <span
               className={`hidden xl:block text-[15px] text-ig-text ${isActive(href) ? "font-semibold" : "font-normal"}`}
             >
-              {label}
+              {t(key)}
             </span>
           </Link>
         ))}
@@ -162,7 +173,7 @@ const Sidebar = () => {
             className="shrink-0 text-ig-text"
           />
           <span className="hidden xl:block text-[15px] text-ig-text font-normal">
-            Create
+            {t("create")}
           </span>
         </button>
 
@@ -174,12 +185,12 @@ const Sidebar = () => {
           <div className="w-6 h-6 rounded-full overflow-hidden shrink-0">
             <img
               src={user?.profilePicture || "/default-avatar.png"}
-              alt={user?.username || "User"}
+              alt={user?.username || t("user")}
               className="w-full h-full object-cover"
             />
           </div>
           <span className="hidden xl:block text-[15px] text-ig-text">
-            Profile
+            {t("profile")}
           </span>
         </Link>
       </div>
@@ -192,17 +203,19 @@ const Sidebar = () => {
            border border-ig-border bg-white dark:bg-neutral-900 shadow-xl
            overflow-hidden"
           >
-            {[
-              { icon: Settings, label: "Settings" },
-              { icon: Activity, label: "Your activity" },
-              { icon: Bookmark, label: "Saved" },
-            ].map(({ icon: Icon, label }) => (
+            {(
+              [
+                { icon: Settings, key: "settings" },
+                { icon: Activity, key: "yourActivity" },
+                { icon: Bookmark, key: "saved" },
+              ] as const
+            ).map(({ icon: Icon, key }) => (
               <button
-                key={label}
+                key={key}
                 className="w-full flex items-center gap-3 px-4 py-3 text-sm text-ig-text hover:bg-ig-hover transition-colors"
               >
                 <Icon size={18} />
-                {label}
+                {t(key)}
               </button>
             ))}
             {/* Theme toggle */}
@@ -211,7 +224,7 @@ const Sidebar = () => {
               className="w-full flex items-center gap-3 px-4 py-3 text-sm text-ig-text hover:bg-ig-hover transition-colors"
             >
               {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
-              {theme === "light" ? "Switch to dark" : "Switch to light"}
+              {theme === "light" ? t("switchToDark") : t("switchToLight")}
             </button>
             <div className="h-px bg-ig-border my-1" />
             <button
@@ -221,7 +234,7 @@ const Sidebar = () => {
               onClick={handlelogout}
             >
               <LogOut size={18} />
-              {loggingOut ? "Logging out..." : "Log out"}
+              {loggingOut ? t("loggingOut") : t("logout")}
             </button>
           </div>
         )}
@@ -230,10 +243,13 @@ const Sidebar = () => {
           aria-expanded={moreOpen}
           aria-haspopup="true"
           onClick={() => setMoreOpen((prev) => !prev)}
+          aria-label={t("more")}
           className="flex items-center gap-4 px-3 py-3 rounded-lg hover:bg-ig-hover transition-colors w-full"
         >
           <Menu size={24} strokeWidth={1.5} className="text-ig-text shrink-0" />
-          <span className="hidden xl:block text-[15px] text-ig-text">More</span>
+          <span className="hidden xl:block text-[15px] text-ig-text">
+            {t("more")}
+          </span>
         </button>
       </div>
     </aside>

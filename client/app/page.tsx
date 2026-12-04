@@ -1,33 +1,34 @@
-"use client"
+"use client";
 
 import MobileHeader from "@/components/insta/MobileHeader";
+import MobileNav from "@/components/insta/MobileNav";
 import RightSidebar from "@/components/insta/RightSidebar";
 import Sidebar from "@/components/insta/Sidebar";
 import Stories from "@/components/insta/Stories";
-import Image from "next/image";
-import {mockPosts}  from "@/lib/mock-data";
 import Postcard from "@/components/insta/Postcard";
 import { useEffect, useState } from "react";
 import axiosInstance from "@/lib/axios";
+import { useTranslations } from "next-intl";
 
 export default function Home() {
-  const [posts,setPosts] = useState([]);
-  const [loading,setLoading] = useState(true);
-  const fetchPosts = async ()=>{
-    try{
+  const t = useTranslations("Common");
+
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const fetchPosts = async () => {
+    try {
       const res = await axiosInstance.get("/posts");
       setPosts(res.data.posts);
-    }catch(error){
+    } catch (error) {
       console.log(error);
-    }
-    finally {
+    } finally {
       setLoading(false);
     }
-  }
+  };
   useEffect(() => {
     fetchPosts();
   }, []);
-  
+
   return (
     <div className="bg-ig-surface md:bg-ig-ig min-h-screen">
       <MobileHeader />
@@ -35,15 +36,14 @@ export default function Home() {
       <div className="md:pl-[72px] xl:pl-[244px] pt-[44px] md:pt-0 pb-[56px] md:pb-0">
         <div className="max-w-[935px] mx-auto flex gap-8 justify-center">
           <main className="w-full md:max-w-[470px]">
-            <Stories/>
+            <Stories />
             {loading ? (
               <div className="flex justify-center py-20">
-                <p className="text-ig-muted">Loading posts...</p>
+                <p className="text-ig-muted">{t("loadingPosts")}</p>
               </div>
             ) : (
               <>
-               
-            {posts.map((post:any) => (
+                {posts.map((post: any) => (
                   <Postcard key={post._id} post={post} />
                 ))}
               </>
@@ -64,17 +64,18 @@ export default function Home() {
                 </svg>
               </div>
               <p className="text-sm font-semibold text-ig-text">
-                You're all caught up
+                {t("caughtUp")}
               </p>
 
               <p className="text-sm text-ig-muted text-center">
-                You've seen all new posts from the past 3 days.
+                {t("allPostsSeen")}
               </p>
             </div>
           </main>
-          <RightSidebar/>
+          <RightSidebar />
         </div>
       </div>
+      <MobileNav />
     </div>
   );
 }

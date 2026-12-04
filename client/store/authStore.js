@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import axiosInstance from "@/lib/axios";
 
 const useAuthStore = create((set) => ({
   user: null,
@@ -28,31 +29,47 @@ const useAuthStore = create((set) => ({
     });
   },
 
-  loadUser: () => {
+  loadUser: async () => {
     try {
       const token = localStorage.getItem("accessToken");
-      const user = localStorage.getItem("user");
+      const savedUser = localStorage.getItem("user");
 
-      if (token && user) {
+      if (!token) {
         set({
-          token,
-          user: JSON.parse(user),
-          isInitialized: true,
-        });
-      } else {
-        set({
-          token: null,
           user: null,
+          token: null,
+          loading: false,
           isInitialized: true,
         });
+        return;
       }
-    } catch (error) {
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("user");
+
+      // Show cached user while fetching fresh account data
+      set({
+        token,
+        user: savedUser ? JSON.parse(savedUser) : null,
+        loading: true,
+      });
+
+      // Fetch latest authenticated user from backend
+      const response = await axiosInstance.get("/auth/me");
+
+      const freshUser = response.data.user;
+
+      // Synchronize Zustand and localStorage
+      localStorage.setItem("user", JSON.stringify(freshUser));
 
       set({
-        token: null,
-        user: null,
+        user: freshUser,
+        token,
+        loading: false,
+        isInitialized: true,
+      });
+    } catch (error) {
+      console.error("Load user error:", error);
+
+      set({
+        loading: false,
         isInitialized: true,
       });
     }

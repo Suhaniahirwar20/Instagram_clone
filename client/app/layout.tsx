@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { Inter } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
+
 import "./globals.css";
+
 import { ThemeProvider } from "@/lib/theme-context";
 import { CreateModalProvider } from "@/lib/createModelContext";
+import { LanguageProvider } from "@/lib/language-context";
+
 import AuthProvider from "@/providers/AuthProvider";
 import AuthGuard from "@/lib/AuthGuard";
 import { Toaster } from "@/components/ui/toast";
@@ -15,30 +21,38 @@ export const metadata: Metadata = {
   description: "Share moments and create content with AI",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [messages, locale] = await Promise.all([getMessages(), getLocale()]);
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <link
           href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap"
           rel="stylesheet"
         />
       </head>
+
       <body className={inter.className}>
-        <AuthProvider>
-          <ThemeProvider>
-            <CreateModalProvider>
-              <AuthGuard>
-                <SocketProvider>{children}</SocketProvider>
-              </AuthGuard>
-              <Toaster />
-            </CreateModalProvider>
-          </ThemeProvider>
-        </AuthProvider>
+        <NextIntlClientProvider messages={messages}>
+          <AuthProvider>
+            <LanguageProvider>
+              <ThemeProvider>
+                <CreateModalProvider>
+                  <AuthGuard>
+                    <SocketProvider>{children}</SocketProvider>
+                  </AuthGuard>
+
+                  <Toaster />
+                </CreateModalProvider>
+              </ThemeProvider>
+            </LanguageProvider>
+          </AuthProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

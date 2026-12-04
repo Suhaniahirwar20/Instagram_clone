@@ -21,10 +21,14 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Sidebar from "./Sidebar";
 import axiosInstance from "@/lib/axios";
+import { useTranslations, useLocale } from "next-intl";
 
 type Tab = "posts" | "reels" | "saved" | "tagged" | "login-activity";
 const ProfileView = ({ user, isOwnProfile }: any) => {
   const router = useRouter();
+  const t = useTranslations("Common");
+  const locale = useLocale();
+
   const [activeTab, setActiveTab] = useState<Tab>("posts");
   const [following, setFollowing] = useState(false);
   const [followerCount, setFollowerCount] = useState(user.user.followersCount);
@@ -45,14 +49,14 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
         setLoginHistory(res.data.history || []);
       } catch (error) {
         console.error("Login history error:", error);
-        setHistoryError("Unable to load login history.");
+        setHistoryError(t("unableToLoadLoginHistory"));
       } finally {
         setHistoryLoading(false);
       }
     };
 
     fetchLoginHistory();
-  }, [activeTab, isOwnProfile]);
+  }, [activeTab, isOwnProfile, t]);
 
   const posts = user.posts;
 
@@ -75,22 +79,35 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
   };
 
   const tabs = [
-    { id: "posts" as Tab, icon: Grid3x3, label: "Posts" },
-    { id: "reels" as Tab, icon: Film, label: "Reels" },
+    { id: "posts" as Tab, icon: Grid3x3, label: t("posts") },
+    { id: "reels" as Tab, icon: Film, label: t("reels") },
     ...(isOwnProfile
-      ? [{ id: "saved" as Tab, icon: Bookmark, label: "Saved" }]
+      ? [{ id: "saved" as Tab, icon: Bookmark, label: t("saved") }]
       : []),
-    { id: "tagged" as Tab, icon: Tag, label: "Tagged" },
+    { id: "tagged" as Tab, icon: Tag, label: t("tagged") },
     ...(isOwnProfile
       ? [
           {
             id: "login-activity" as Tab,
             icon: ShieldCheck,
-            label: "Login Activity",
+            label: t("loginActivity"),
           },
         ]
       : []),
   ];
+
+  const failureReasonKeys: Record<string, string> = {
+    "Invalid email": "invalidEmailReason",
+    "Incorrect password": "incorrectPasswordReason",
+    "Mobile login outside allowed time": "mobileLoginTimeReason",
+    "OTP email could not be sent": "otpEmailFailedReason",
+    "Login verification expired": "loginVerificationExpiredReason",
+    "OTP expired": "otpExpiredReason",
+    "Maximum OTP attempts reached": "maxOtpAttemptsReason",
+    "Maximum total verification attempts reached": "maxTotalAttemptsReason",
+    "Incorrect OTP": "incorrectOtpReason",
+    "Resent OTP email could not be sent": "resendOtpEmailFailedReason",
+  };
 
   return (
     <div className="bg-ig-surface md:bg-ig-ig min-h-screen">
@@ -151,7 +168,7 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                 <h1 className="text-xl text-ig-text font-light leading-none">
                   {user.user.username}
                 </h1>
-                {user.isVerified && (
+                {user.user.isVerified && (
                   <svg
                     width="18"
                     height="18"
@@ -166,11 +183,14 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
               {/* Action buttons */}
               {isOwnProfile ? (
                 <div className="flex items-center gap-2 mb-4 flex-wrap">
-                  <button className="flex-1 sm:flex-none px-4 py-[7px] text-sm font-semibold text-ig-text bg-ig-hover rounded-lg hover:bg-ig-border transition-colors text-center">
-                    Edit profile
+                  <button
+                    onClick={() => router.push("/profile/edit")}
+                    className="flex-1 sm:flex-none px-4 py-[7px] text-sm font-semibold text-ig-text bg-ig-hover rounded-lg hover:bg-ig-border transition-colors text-center"
+                  >
+                    {t("editProfile")}
                   </button>
                   <button className="flex-1 sm:flex-none px-4 py-[7px] text-sm font-semibold text-ig-text bg-ig-hover rounded-lg hover:bg-ig-border transition-colors text-center">
-                    View archive
+                    {t("viewArchive")}
                   </button>
                   <button className="p-[7px] text-ig-text hover:bg-ig-hover rounded-lg transition-colors">
                     <Settings size={20} strokeWidth={1.5} />
@@ -188,16 +208,16 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                   >
                     {following ? (
                       <>
-                        <UserCheck size={15} /> Following
+                        <UserCheck size={15} /> {t("following")}
                       </>
                     ) : (
                       <>
-                        <UserPlus size={15} /> Follow
+                        <UserPlus size={15} /> {t("follow")}
                       </>
                     )}
                   </button>
                   <button className="flex-1 sm:flex-none px-4 py-[7px] text-sm font-semibold text-ig-text bg-ig-hover rounded-lg hover:bg-ig-border transition-colors text-center">
-                    Message
+                    {t("message")}
                   </button>
                   <button className="p-[7px] text-ig-text bg-ig-hover rounded-lg hover:bg-ig-border transition-colors">
                     <MoreHorizontal size={20} />
@@ -208,19 +228,20 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
               {/* Stats — desktop only */}
               <div className="hidden md:flex items-center gap-8 mb-4">
                 <div className="text-sm text-ig-text">
-                  <span className="font-semibold">{posts.length}</span> posts
+                  <span className="font-semibold">{posts.length}</span>{" "}
+                  {t("posts")}
                 </div>
                 <button className="text-sm text-ig-text hover:opacity-70">
                   <span className="font-semibold">
                     {formatLikeCount(followerCount)}
                   </span>{" "}
-                  followers
+                  {t("followers")}
                 </button>
                 <button className="text-sm text-ig-text hover:opacity-70">
                   <span className="font-semibold">
                     {formatLikeCount(user.user.followingCount)}
                   </span>{" "}
-                  following
+                  {t("followingCount")}
                 </button>
               </div>
 
@@ -231,17 +252,21 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                 </p>
                 {user.user.bio && (
                   <p className="text-sm text-ig-text whitespace-pre-line mt-0.5">
-                    {user.bio}
+                    {user.user.bio}
                   </p>
                 )}
                 {user.user.website && (
                   <a
-                    href={`https://${user.website}`}
+                    href={
+                      user.user.website.startsWith("http")
+                        ? user.user.website
+                        : `https://${user.user.website}`
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-sm font-semibold text-ig-blue hover:underline mt-0.5 block"
                   >
-                    {user.user.isVerified}
+                    {user.user.website}
                   </a>
                 )}
               </div>
@@ -249,9 +274,9 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
             {/* Stats row — mobile */}
             <div className="md:hidden flex justify-around py-3 border-y border-ig-border mb-5">
               {[
-                { label: "posts", value: posts.length },
-                { label: "followers", value: followerCount },
-                { label: "following", value: user.user.followingCount },
+                { label: t("posts"), value: posts.length },
+                { label: t("followers"), value: followerCount },
+                { label: t("followingCount"), value: user.user.followingCount },
               ].map(({ label, value }) => (
                 <button
                   key={label}
@@ -268,16 +293,21 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
 
           {/* Story highlights */}
           <div className="flex gap-4 overflow-x-auto scrollbar-hide pb-2 mb-5 md:mb-8 -mx-4 px-4">
-            {["Travel", "Food", "Work", "Family"].map((highlight) => (
+            {[
+              { key: "travel", label: t("travel") },
+              { key: "food", label: t("food") },
+              { key: "work", label: t("work") },
+              { key: "family", label: t("family") },
+            ].map((highlight) => (
               <div
-                key={highlight}
+                key={highlight.key}
                 className="flex flex-col items-center gap-2 shrink-0"
               >
                 <div className="w-[62px] h-[62px] md:w-16 md:h-16 rounded-full border-2 border-ig-border flex items-center justify-center bg-ig-bg cursor-pointer hover:opacity-80 transition-opacity overflow-hidden">
                   <div className="w-full h-full rounded-full bg-gradient-to-br from-[#f09433] via-[#dc2743] to-[#bc1888] opacity-20" />
                 </div>
                 <span className="text-xs text-ig-text truncate w-[62px] text-center">
-                  {highlight}
+                  {highlight.label}
                 </span>
               </div>
             ))}
@@ -288,7 +318,7 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                     +
                   </span>
                 </div>
-                <span className="text-xs text-ig-text">New</span>
+                <span className="text-xs text-ig-text">{t("new")}</span>
               </div>
             )}
           </div>
@@ -317,22 +347,22 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
           {activeTab === "login-activity" && isOwnProfile && (
             <div className="py-6">
               <h2 className="text-lg font-semibold text-ig-text mb-2">
-                Login Activity
+                {t("loginActivity")}
               </h2>
 
               <p className="text-sm text-ig-muted mb-6">
-                Review your recent login attempts and device information.
+                {t("reviewLoginAttempts")}
               </p>
 
               {historyLoading ? (
                 <p className="text-center py-10 text-ig-muted">
-                  Loading login history...
+                  {t("loadingLoginHistory")}
                 </p>
               ) : historyError ? (
                 <p className="text-center py-10 text-red-500">{historyError}</p>
               ) : loginHistory.length === 0 ? (
                 <p className="text-center py-10 text-ig-muted">
-                  No login activity found.
+                  {t("noLoginActivity")}
                 </p>
               ) : (
                 <div className="space-y-4">
@@ -364,26 +394,38 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                                 : "text-red-500"
                             }`}
                           >
-                            {item.status}
+                            {item.status === "Success"
+                              ? t("success")
+                              : t("failed")}
                           </span>
                         </div>
 
                         <p className="text-sm text-ig-muted mt-1">
-                          {item.deviceType}
+                          {t(
+                            item.deviceType === "Mobile" ? "mobile" : "desktop",
+                          )}
                         </p>
 
                         <p className="text-xs text-ig-muted mt-1">
-                          IP Address: {item.ipAddress}
+                          {t("ipAddress")}: {item.ipAddress}
                         </p>
 
                         {item.failureReason && (
                           <p className="text-xs text-red-500 mt-1">
-                            Reason: {item.failureReason}
+                            {t("reason")}:{" "}
+                            {t(
+                              failureReasonKeys[item.failureReason] ??
+                                "unknownReason",
+                            )}{" "}
                           </p>
                         )}
 
                         <p className="text-xs text-ig-muted mt-1">
-                          {new Date(item.loginAt).toLocaleString()}
+                          {t("loginAt")}:{" "}
+                          {new Intl.DateTimeFormat(locale, {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          }).format(new Date(item.loginAt))}
                         </p>
                       </div>
                     </div>
@@ -420,11 +462,11 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                     </svg>
                   </div>
                   <p className="text-2xl font-semibold text-ig-text">
-                    No Posts Yet
+                    {t("noPostsYet")}
                   </p>
                   {isOwnProfile && (
                     <p className="text-sm text-ig-muted">
-                      Start capturing and sharing your moments.
+                      {t("startSharingMoments")}
                     </p>
                   )}
                 </div>
@@ -438,7 +480,7 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                     >
                       <img
                         src={post.media?.[0]?.url || "/default-post.png"}
-                        alt="Post"
+                        alt={t("post")}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                       <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-6">
@@ -486,16 +528,14 @@ const ProfileView = ({ user, isOwnProfile }: any) => {
                 )}
               </div>
               <p className="text-2xl font-semibold text-ig-text">
-                {activeTab === "reels" && "No Reels Yet"}
-                {activeTab === "saved" && "Save"}
-                {activeTab === "tagged" && "Photos of You"}
+                {activeTab === "reels" && t("noReelsYet")}
+                {activeTab === "saved" && t("save")}
+                {activeTab === "tagged" && t("photosOfYou")}
               </p>
               <p className="text-sm text-ig-muted text-center max-w-[220px]">
-                {activeTab === "reels" && "Reels you share will appear here."}
-                {activeTab === "saved" &&
-                  "Save photos and videos that you want to see again."}
-                {activeTab === "tagged" &&
-                  "When people tag you in photos and videos, they'll appear here."}
+                {activeTab === "reels" && t("reelsWillAppearHere")}
+                {activeTab === "saved" && t("savePhotosAndVideos")}
+                {activeTab === "tagged" && t("taggedWillAppearHere")}
               </p>
             </div>
           )}

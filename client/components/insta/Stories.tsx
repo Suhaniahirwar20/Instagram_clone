@@ -8,6 +8,7 @@ import {
   User,
 } from "@/lib/mock-data";
 import { Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import StoryViewer from "./StoryViewer";
 
 function StoryRing({
@@ -23,6 +24,7 @@ function StoryRing({
   viewed?: boolean;
   onClick?: () => void;
 }) {
+  const t = useTranslations("Common");
   return (
     <button
       className="flex flex-col items-center gap-[6px] shrink-0 active:opacity-80 transition-opacity"
@@ -49,13 +51,14 @@ function StoryRing({
         )}
       </div>
       <span className="text-xs text-ig-text truncate w-[66px] text-center">
-        {isSelf ? "Your story" : user.username}
+        {isSelf ? t("yourStory") : user.username}
       </span>
     </button>
   );
 }
 
 export default function Stories() {
+  const t = useTranslations("Common");
   const [openCreate, setOpenCreate] = useState(false);//track whether the user wants to create a new story.
   const [viewerOpen, setViewerOpen] = useState(false);//control whether the story viewer is open or closed.
   const [viewerGroupIndex, setViewerGroupIndex] = useState(0);//Which person's stories should we show?
@@ -108,7 +111,7 @@ export default function Stories() {
         {canScrollLeft && (
           <button
             onClick={() => scrollBy("left")}
-            aria-label="Scroll stories left"
+            aria-label={t("scrollStoriesLeft")}
             className="hidden md:flex absolute left-1 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-ig-surface border border-ig-border items-center justify-center shadow-sm hover:bg-ig-hover transition-colors"
           >
             <ChevronLeft size={16} className="text-ig-text" />
@@ -117,7 +120,7 @@ export default function Stories() {
         {canScrollRight && (
           <button
             onClick={() => scrollBy("right")}
-            aria-label="Scroll stories right"
+            aria-label={t("scrollStoriesRight")}
             className="hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-ig-surface border border-ig-border items-center justify-center shadow-sm hover:bg-ig-hover transition-colors"
           >
             <ChevronRight size={16} className="text-ig-text" />

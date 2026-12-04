@@ -5,8 +5,10 @@ import axiosInstance from "@/lib/axios";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import useAuthStore from "@/store/authStore";
+import { useTranslations } from "next-intl";
 
 export default function Page() {
+  const t = useTranslations("Common");
   const params = useParams();
   const currentUser = useAuthStore((state) => state.user);
 
@@ -15,32 +17,40 @@ export default function Page() {
     : params.username;
 
   const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchuser = async () => {
-      setLoading(true);
+    if (!username) {
+      setLoading(false);
+      return;
+    }
 
+    const fetchUser = async () => {
       try {
-        const res = await axiosInstance.get(`/auth/${username}`);
+        setLoading(true);
+
+        const res = await axiosInstance.get(`/profile/${username}`);
         setUser(res.data);
       } catch (error) {
+        console.error("Profile fetch error:", error);
+        setUser(null);
       } finally {
         setLoading(false);
       }
     };
-    fetchuser();
+
+    fetchUser();
   }, [username]);
-  // const user = getUserByUsername(username || "");
 
   if (loading) {
-    return <div className="flex justify-center py-10">Loading profile...</div>;
-  }
-  if (!user) {
-    return <div>User not found</div>;
+    return <div className="flex justify-center py-10">{t("loadingProfile")}</div>;
   }
 
-const isOwn = user.user?._id === currentUser?._id;
+  if (!user?.user) {
+    return <div className="flex justify-center py-10">{t("userNotFound")}</div>;
+  }
+
+  const isOwn = user.user._id === currentUser?._id;
 
   return <ProfileView user={user} isOwnProfile={isOwn} />;
 }
