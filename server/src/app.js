@@ -13,6 +13,7 @@ import aiRoutes from "./routes/aiRoutes.js";
 import convRoutes from "./routes/convRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import languageRoutes from "./routes/languageRoutes.js";
+import storyRoutes from "./routes/storyRoutes.js";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api/ai",aiRoutes);
 app.use("/api/conversation",convRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/language", languageRoutes);
+app.use("/api/stories", storyRoutes);
 
 app.get("/", (req, res) => {
   res.status(200).json({
