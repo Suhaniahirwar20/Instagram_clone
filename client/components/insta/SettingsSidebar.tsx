@@ -18,23 +18,48 @@ import {
   supportedLanguages,
   languageNames,
   type Language,
-} from "@/lib/translations";
+} from "@/lib/languages";
+
+import { useRouter } from "next/navigation";
 
 import axiosInstance from "@/lib/axios";
 import useAuthStore from "@/store/authStore";
 import { useLanguage } from "@/lib/language-context";
 import { useTranslations } from "next-intl";
 
+const MetaInfinityIcon = ({
+  className = "h-6 w-6",
+}: {
+  className?: string;
+}) => (
+  <svg
+    viewBox="0 0 36 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M9.5 18.5C5.5 18.5 2.5 15.6 2.5 12C2.5 8.4 5.5 5.5 9.5 5.5C13 5.5 15.6 8.3 18 12C20.4 15.7 23 18.5 26.5 18.5C30.5 18.5 33.5 15.6 33.5 12C33.5 8.4 30.5 5.5 26.5 5.5C23 5.5 20.4 8.3 18 12C15.6 15.7 13 18.5 9.5 18.5Z" />
+  </svg>
+);
+
 const SettingsSidebar = () => {
   const t = useTranslations("Common");
   const [search, setSearch] = useState("");
   const [showLanguageDialog, setShowLanguageDialog] = useState(false);
   const [showOtpScreen, setShowOtpScreen] = useState(false);
+  const router = useRouter();
 
   const [selectedLanguage, setSelectedLanguage] = useState<Language>("en");
 
   const [otp, setOtp] = useState("");
   const [otpId, setOtpId] = useState("");
+  const [deliveryMethod, setDeliveryMethod] = useState<"email" | "sms">(
+    "email",
+  );
 
   const [loading, setLoading] = useState(false);
   const [resendSeconds, setResendSeconds] = useState(0);
@@ -124,6 +149,7 @@ const SettingsSidebar = () => {
       });
 
       setOtpId(response.data.otpId);
+      setDeliveryMethod(response.data.deliveryMethod);
       setOtp("");
       setResendSeconds(60);
 
@@ -187,9 +213,11 @@ const SettingsSidebar = () => {
     try {
       setLoading(true);
 
-      await axiosInstance.post("/language/resend-otp", {
+      const response = await axiosInstance.post("/language/resend-otp", {
         otpId,
       });
+
+      setDeliveryMethod(response.data.deliveryMethod);
 
       setOtp("");
       setResendSeconds(60);
@@ -217,7 +245,7 @@ const SettingsSidebar = () => {
 
   return (
     <>
-      <aside className="hidden md:flex fixed left-[72px] xl:left-[244px] top-0 h-screen w-[260px] flex-col border-r border-ig-border bg-ig-surface text-ig-text overflow-y-auto scrollbar-hide z-40">
+      <aside className="hidden md:flex fixed left-[72px] xl:left-[244px] top-0 h-screen w-[290px] flex-col border-r border-ig-border bg-ig-surface text-ig-text overflow-y-auto scrollbar-hide z-40">
         <div className="px-5 pt-8 pb-5">
           <h1 className="text-xl font-bold">{t("settingsTitle")}</h1>
 
@@ -234,20 +262,28 @@ const SettingsSidebar = () => {
           </div>
         </div>
 
-        <div className="px-5 pb-5 border-b border-ig-border">
-          <h2 className="text-sm font-semibold">
-            {t("settingsAccountsCenter")}
-          </h2>
-
-          <p className="mt-2 text-xs text-ig-muted leading-relaxed">
-            {t("settingsAccountsDescription")}
+        {/* Your Account */}
+        <div className="px-2 pb-3">
+          <p className="px-3.5 py-2 text-xs font-semibold text-ig-muted">
+            Your account
           </p>
 
           <button
             type="button"
-            className="mt-3 text-sm font-semibold text-ig-blue"
+            onClick={() => router.push("/account-center")}
+            className="flex w-full items-start gap-4 rounded-xl px-3.5 py-4 text-left transition-colors hover:bg-ig-hover"
           >
-            {t("settingsSeeMoreAccounts")}
+            <MetaInfinityIcon className="mt-0.5 h-5 w-5 shrink-0 text-ig-text" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold leading-snug text-ig-text">
+                Meta Accounts
+              </p>
+
+              <p className="mt-1 text-xs leading-relaxed text-ig-muted">
+                Password, security, personal details, cross-profile experiences,
+                ad preferences
+              </p>
+            </div>
           </button>
         </div>
 
@@ -417,7 +453,9 @@ const SettingsSidebar = () => {
               </button>
 
               <h2 className="text-lg font-semibold">
-                {t("settingsVerifyEmail")}
+                {deliveryMethod === "email"
+                  ? t("settingsVerifyEmail")
+                  : t("settingsVerifyMobile")}
               </h2>
 
               <button
@@ -436,11 +474,15 @@ const SettingsSidebar = () => {
               </div>
 
               <h3 className="text-xl font-semibold">
-                {t("settingsEmailVerification")}
+                {deliveryMethod === "email"
+                  ? t("settingsEmailVerification")
+                  : t("settingsMobileVerification")}
               </h3>
 
               <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-neutral-400">
-                {t("settingsOtpDescription")}{" "}
+                {deliveryMethod === "email"
+                  ? t("settingsOtpDescription")
+                  : t("settingsSmsOtpDescription")}{" "}
                 <strong>{languageNames[selectedLanguage]}</strong>.
               </p>
 

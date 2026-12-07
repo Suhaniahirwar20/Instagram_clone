@@ -235,6 +235,7 @@
     "personalInformation": "व्यक्तिगत जानकारी",
     "personalInformationDescription": "अपनी व्यक्तिगत जानकारी दें, भले ही अकाउंट किसी व्यवसाय, पालतू जानवर या किसी अन्य चीज़ के लिए इस्तेमाल हो। यह आपकी सार्वजनिक प्रोफ़ाइल का हिस्सा नहीं होगी।",
     "emailPlaceholder": "ईमेल पता",
+    "phoneNumber": "फ़ोन नंबर",
     "phoneNumberPlaceholder": "फ़ोन नंबर",
     "gender": "लिंग",
     "preferNotToSay": "बताना नहीं चाहते",
@@ -296,6 +297,13 @@
     "addEmoji": "इमोजी जोड़ें",
     "postModalLikeCount": "{pluralCount, plural, one {{count} लाइक} other {{count} लाइक}}",
     "logoutSuccess": "सफलतापूर्वक लॉग आउट हो गया",
-    "unlike": "अनलाइक करें"
+    "unlike": "अनलाइक करें",
+    "settingsVerifyMobile": "मोबाइल सत्यापित करें",
+    "settingsMobileVerification": "मोबाइल सत्यापन",
+    "settingsSmsOtpDescription": "अपनी भाषा बदलने के लिए अपने पंजीकृत मोबाइल नंबर पर भेजा गया 6 अंकों का सत्यापन कोड दर्ज करें",
+    "genderPrivacyNote": "यह आपकी सार्वजनिक प्रोफ़ाइल का हिस्सा नहीं होगा।",
+    	"submit": "सबमिट करें",
+      "cancel": "रद्द करें",
+"continue": "जारी रखें"
   }
 }

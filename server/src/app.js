@@ -14,6 +14,7 @@ import convRoutes from "./routes/convRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import languageRoutes from "./routes/languageRoutes.js";
 import storyRoutes from "./routes/storyRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.use("/api/conversation",convRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/language", languageRoutes);
 app.use("/api/stories", storyRoutes);
+app.use("/api/contact", contactRoutes);
 
 app.get("/", (req, res) => {
   res.status(200).json({

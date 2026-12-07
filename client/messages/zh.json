@@ -235,6 +235,7 @@
     "personalInformation": "个人信息",
     "personalInformationDescription": "请提供你的个人信息，即使该账户用于企业、宠物或其他用途。这些信息不会显示在你的公开个人主页上。",
     "emailPlaceholder": "电子邮箱地址",
+    "phoneNumber": "电话号码",
     "phoneNumberPlaceholder": "电话号码",
     "gender": "性别",
     "preferNotToSay": "不愿透露",
@@ -296,6 +297,13 @@
     "addEmoji": "添加表情",
     "postModalLikeCount": "{pluralCount, plural, other {获得 {count} 个赞}}",
     "logoutSuccess": "退出成功",
-    "unlike": "取消点赞"
+    "unlike": "取消点赞",
+    "settingsVerifyMobile": "验证手机",
+    "settingsMobileVerification": "手机验证",
+    "settingsSmsOtpDescription": "请输入发送到您注册手机号的 6 位验证码，以将语言更改为",
+    "genderPrivacyNote": "此信息不会显示在你的公开个人主页上。",
+    "submit": "提交",
+    "cancel": "取消",
+"continue": "继续"
   }
 }

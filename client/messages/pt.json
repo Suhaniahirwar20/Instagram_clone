@@ -235,6 +235,7 @@
     "personalInformation": "Informações pessoais",
     "personalInformationDescription": "Forneça suas informações pessoais, mesmo que a conta seja usada para uma empresa, animal de estimação ou outra coisa. Essas informações não farão parte do seu perfil público.",
     "emailPlaceholder": "Endereço de e-mail",
+    "phoneNumber": "Número de telefone",
     "phoneNumberPlaceholder": "Número de telefone",
     "gender": "Gênero",
     "preferNotToSay": "Prefiro não dizer",
@@ -296,6 +297,13 @@
     "addEmoji": "Adicionar emoji",
     "postModalLikeCount": "{pluralCount, plural, one {{count} curtida} other {{count} curtidas}}",
     "logoutSuccess": "Sessão encerrada com sucesso",
-    "unlike": "Descurtir"
+    "unlike": "Descurtir",
+    "settingsVerifyMobile": "Verificar celular",
+    "settingsMobileVerification": "Verificação do celular",
+    "settingsSmsOtpDescription": "Digite o código de verificação de 6 dígitos enviado para seu número de celular cadastrado para alterar seu idioma para",
+    "genderPrivacyNote": "Isso não fará parte do seu perfil público.",
+    	"submit": "Enviar",
+      "cancel": "Cancelar",
+"continue": "Continuar"
   }
 }

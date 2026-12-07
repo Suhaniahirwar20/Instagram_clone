@@ -13,16 +13,10 @@ import {
 import { useRouter } from "next/navigation";
 import useAuthStore from "@/store/authStore";
 
-import {
-  getTranslation,
-  supportedLanguages,
-  type Language,
-  type TranslationKey,
-} from "./translations";
+import { supportedLanguages, type Language } from "./languages";
 
 interface LanguageContextType {
   language: Language;
-  t: (key: TranslationKey) => string;
   applyVerifiedLanguage: (language: Language) => void;
 }
 
@@ -41,6 +35,7 @@ const isSupportedLanguage = (value: unknown): value is Language => {
 export function LanguageProvider({ children }: LanguageProviderProps) {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
+  const isInitialized = useAuthStore((state) => state.isInitialized);
 
   const [language, setLanguage] = useState<Language>("en");
 
@@ -50,13 +45,17 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     document.documentElement.lang = newLanguage;
   }, []);
 
-  // Load the language saved in the authenticated user's account.
   useEffect(() => {
-  if (isSupportedLanguage(user?.language)) {
-    setLanguage(user.language);
-    syncLanguageCookie(user.language);
-  }
-}, [user?.language, user, syncLanguageCookie]);
+    if (!isInitialized) return;
+
+    const nextLanguage =
+      user && isSupportedLanguage(user.language) ? user.language : "en";
+
+    setLanguage(nextLanguage);
+    syncLanguageCookie(nextLanguage);
+
+    router.refresh();
+  }, [user?.language, isInitialized, syncLanguageCookie, router]);
 
   // Apply language only after successful backend OTP verification.
   const applyVerifiedLanguage = useCallback(
@@ -72,18 +71,12 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     [syncLanguageCookie, router],
   );
 
-  const t = useCallback(
-    (key: TranslationKey) => getTranslation(language, key),
-    [language],
-  );
-
   const contextValue = useMemo(
     () => ({
       language,
-      t,
       applyVerifiedLanguage,
     }),
-    [language, t, applyVerifiedLanguage],
+    [language, applyVerifiedLanguage],
   );
 
   return (

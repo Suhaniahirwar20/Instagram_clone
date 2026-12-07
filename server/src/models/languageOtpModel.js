@@ -23,10 +23,21 @@ const languageOtpSchema = new mongoose.Schema(
       required: true,
     },
 
-    // Hashed OTP
+    // Mobile number used for SMS verification
+    phoneNumber: {
+      type: String,
+      required: function () {
+        return this.deliveryMethod === "sms";
+      },
+    },
+
+    // Hashed OTP (used only for email verification)
+    // SMS OTP is managed securely by Twilio Verify
     otpHash: {
       type: String,
-      required: true,
+      required: function () {
+        return this.deliveryMethod === "email";
+      },
     },
 
     // Current OTP expiry (5 minutes)
@@ -86,18 +97,12 @@ const languageOtpSchema = new mongoose.Schema(
       default: false,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // Automatically delete expired challenges
-languageOtpSchema.index(
-  { challengeExpiresAt: 1 },
-  { expireAfterSeconds: 0 }
-);
+languageOtpSchema.index({ challengeExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
-const LanguageOTP = mongoose.model(
-  "LanguageOTP",
-  languageOtpSchema
-);
+const LanguageOTP = mongoose.model("LanguageOTP", languageOtpSchema);
 
 export default LanguageOTP;

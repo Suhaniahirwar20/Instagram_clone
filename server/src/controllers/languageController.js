@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 import User from "../models/userModel.js";
 import LanguageOTP from "../models/languageOtpModel.js";
 import { sendLanguageOtpEmail } from "../services/emailService.js";
+import {
+  sendLanguageOtpSms,
+  verifyLanguageOtpSms,
+} from "../services/twilioService.js";
 import { generateOtp, hashOtp, verifyOtpHash } from "../utils/otpUtils.js";
 
 const supportedLanguages = ["en", "es", "hi", "pt", "zh", "fr"];
@@ -28,13 +32,14 @@ export const requestLanguageOtp = async (req, res) => {
       });
     }
 
-    // SMS is not configured yet.
+    // French uses email OTP; other languages use SMS OTP.
     if (language !== "fr") {
-      return res.status(503).json({
-        success: false,
-        message:
-          "Mobile OTP service is not configured yet. Please try French email verification.",
-      });
+      if (!req.user.phoneNumber || !req.user.phoneNumberVerified) {
+        return res.status(400).json({
+          success: false,
+          message: "Please verify your mobile number before changing language.",
+        });
+      }
     }
 
     // Prevent requesting the current language again
@@ -49,21 +54,38 @@ export const requestLanguageOtp = async (req, res) => {
       });
     }
 
+    const deliveryMethod = language === "fr" ? "email" : "sms";
+    const phoneNumber =
+      deliveryMethod === "sms" ? req.user.phoneNumber : undefined;
+
+    // Twilio requires the phone number in E.164 format.
+    if (deliveryMethod === "sms" && !/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Your mobile number must be in international format, e.g. +919876543210.",
+      });
+    }
+
     // Remove previous unused language OTP challenges
     await LanguageOTP.deleteMany({
       userId,
       isUsed: false,
     });
 
-    const otp = generateOtp();
     const now = new Date();
+    const otp = deliveryMethod === "email" ? generateOtp() : null;
 
     const otpRecord = await LanguageOTP.create({
       userId,
       language,
-      deliveryMethod: "email",
-      otpHash: hashOtp(otp),
-      expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
+      deliveryMethod,
+      ...(deliveryMethod === "email"
+        ? { otpHash: hashOtp(otp) }
+        : { phoneNumber }),
+      expiresAt: new Date(
+        now.getTime() + (deliveryMethod === "email" ? 5 : 10) * 60 * 1000,
+      ),
       challengeExpiresAt: new Date(now.getTime() + 10 * 60 * 1000),
       attempts: 0,
       maxAttempts: 5,
@@ -76,21 +98,34 @@ export const requestLanguageOtp = async (req, res) => {
     });
 
     try {
-      await sendLanguageOtpEmail(req.user.email, otp, languageNames[language]);
-    } catch (emailError) {
+      if (deliveryMethod === "email") {
+        await sendLanguageOtpEmail(
+          req.user.email,
+          otp,
+          languageNames[language],
+        );
+      } else {
+        await sendLanguageOtpSms(phoneNumber);
+      }
+    } catch (deliveryError) {
       await LanguageOTP.deleteOne({ _id: otpRecord._id });
+
+      console.error("Language OTP delivery failed:", deliveryError.message);
 
       return res.status(500).json({
         success: false,
-        message: "Unable to send OTP email. Please try again.",
+        message: `Unable to send verification code through ${deliveryMethod}. Please try again.`,
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Language verification OTP sent to your email.",
+      message:
+        deliveryMethod === "email"
+          ? "Language verification OTP sent to your email."
+          : "Language verification OTP sent to your mobile number.",
       otpId: otpRecord._id,
-      deliveryMethod: "email",
+      deliveryMethod,
     });
   } catch (error) {
     console.error("Request language OTP error:", error);
@@ -152,8 +187,27 @@ export const verifyLanguageOtp = async (req, res) => {
       });
     }
 
-    const isCorrect = verifyOtpHash(otp, otpRecord.otpHash);
+    let isCorrect = false;
 
+    if (otpRecord.deliveryMethod === "sms") {
+      try {
+        const verificationCheck = await verifyLanguageOtpSms(
+          otpRecord.phoneNumber,
+          otp,
+        );
+
+        isCorrect = verificationCheck.status === "approved";
+      } catch (twilioError) {
+        console.error("Twilio OTP verification failed:", twilioError.message);
+
+        return res.status(502).json({
+          success: false,
+          message: "Unable to verify SMS code right now. Please try again.",
+        });
+      }
+    } else {
+      isCorrect = verifyOtpHash(otp, otpRecord.otpHash);
+    }
     // Incorrect OTP: increment attempt counters
     if (!isCorrect) {
       const updatedOtp = await LanguageOTP.findOneAndUpdate(
@@ -311,7 +365,21 @@ export const resendLanguageOtp = async (req, res) => {
       });
     }
 
-    const newOtp = generateOtp();
+    const newOtp =
+      existingOtp.deliveryMethod === "email" ? generateOtp() : null;
+
+    const updateFields = {
+      expiresAt: new Date(
+        now.getTime() +
+          (existingOtp.deliveryMethod === "email" ? 5 : 10) * 60 * 1000,
+      ),
+      nextResendAt: new Date(now.getTime() + 60 * 1000),
+      attempts: 0,
+    };
+
+    if (existingOtp.deliveryMethod === "email") {
+      updateFields.otpHash = hashOtp(newOtp);
+    }
 
     const updatedOtp = await LanguageOTP.findOneAndUpdate(
       {
@@ -328,12 +396,7 @@ export const resendLanguageOtp = async (req, res) => {
         },
       },
       {
-        $set: {
-          otpHash: hashOtp(newOtp),
-          expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
-          nextResendAt: new Date(now.getTime() + 60 * 1000),
-          attempts: 0,
-        },
+        $set: updateFields,
         $inc: { resendCount: 1 },
       },
       { new: true },
@@ -347,23 +410,31 @@ export const resendLanguageOtp = async (req, res) => {
     }
 
     try {
-      await sendLanguageOtpEmail(
-        req.user.email,
-        newOtp,
-        languageNames[updatedOtp.language],
-      );
-    } catch (emailError) {
-      console.error("Resend language OTP email failed:", emailError.message);
+      if (updatedOtp.deliveryMethod === "email") {
+        await sendLanguageOtpEmail(
+          req.user.email,
+          newOtp,
+          languageNames[updatedOtp.language],
+        );
+      } else {
+        await sendLanguageOtpSms(updatedOtp.phoneNumber);
+      }
+    } catch (deliveryError) {
+      console.error("Resend language OTP failed:", deliveryError.message);
 
       return res.status(500).json({
         success: false,
-        message: "Unable to send OTP email. Please try again.",
+        message: "Unable to resend verification code. Please try again.",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "A new language OTP was sent to your email.",
+      message:
+        updatedOtp.deliveryMethod === "email"
+          ? "A new language OTP was sent to your email."
+          : "A new language OTP was sent to your mobile number.",
+      deliveryMethod: updatedOtp.deliveryMethod,
       remainingResends: updatedOtp.maxResends - updatedOtp.resendCount,
       nextResendAt: updatedOtp.nextResendAt,
     });

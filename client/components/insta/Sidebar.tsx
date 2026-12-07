@@ -212,6 +212,12 @@ const Sidebar = () => {
             ).map(({ icon: Icon, key }) => (
               <button
                 key={key}
+                onClick={() => {
+                  if (key === "settings") {
+                    router.push("/profile/edit");
+                    setMoreOpen(false);
+                  }
+                }}
                 className="w-full flex items-center gap-3 px-4 py-3 text-sm text-ig-text hover:bg-ig-hover transition-colors"
               >
                 <Icon size={18} />

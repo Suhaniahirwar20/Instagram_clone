@@ -10,12 +10,8 @@ import { useTranslations } from "next-intl";
 const EditProfileMain = () => {
   const t = useTranslations("Common");
   const [formData, setFormData] = useState({
-    name: "",
-    username: "",
     website: "",
     bio: "",
-    email: "",
-    phoneNumber: "",
     gender: "other",
   });
 
@@ -28,12 +24,8 @@ const EditProfileMain = () => {
   useEffect(() => {
     if (user) {
       setFormData({
-        name: user.fullName || "",
-        username: user.username || "",
         website: user.website || "",
         bio: user.bio || "",
-        email: user.email || "",
-        phoneNumber: user.phoneNumber || "",
         gender: user.gender || "other",
       });
     }
@@ -58,12 +50,10 @@ const EditProfileMain = () => {
 
     try {
       const payload = {
-        fullName: formData.name,
-        username: formData.username,
         website: formData.website,
         bio: formData.bio,
-        phoneNumber: formData.phoneNumber,
         gender: formData.gender,
+        showSuggestions,
       };
 
       const res = await axiosInstance.put("/profile/update", payload);
@@ -92,7 +82,7 @@ const EditProfileMain = () => {
   };
 
   return (
-    <main className="min-h-screen bg-ig-bg text-ig-text px-5 py-8 sm:px-8 md:ml-[332px] xl:ml-[504px]">
+    <main className="min-h-screen bg-ig-bg text-ig-text px-5 py-8 pb-24 sm:px-8 md:ml-[332px] xl:ml-[504px] overflow-y-auto">
       <div className="mx-auto w-full max-w-[650px]">
         <h1 className="text-xl font-bold">{t("editProfile")}</h1>
 
@@ -115,7 +105,7 @@ const EditProfileMain = () => {
 
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">
-                {formData.username || t("yourUsername")}
+                {user?.username || t("yourUsername")}{" "}
               </p>
               <p className="text-sm text-ig-muted">{t("changeProfilePhoto")}</p>
             </div>
@@ -132,34 +122,14 @@ const EditProfileMain = () => {
         {/* Form */}
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div>
-            <label className="mb-2 block text-sm font-semibold">{t("fullName")}</label>
-            <input
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              placeholder={t("fullName")}
-              className="w-full rounded-xl border border-ig-border bg-ig-surface px-4 py-3 text-sm outline-none focus:border-ig-muted"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-semibold">{t("username")}</label>
-            <input
-              name="username"
-              value={formData.username}
-              onChange={handleChange}
-              placeholder={t("username")}
-              className="w-full rounded-xl border border-ig-border bg-ig-surface px-4 py-3 text-sm outline-none focus:border-ig-muted"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-semibold">{t("website")}</label>
+            <label className="mb-2 block text-sm font-semibold">
+              {t("website")}
+            </label>
             <input
               name="website"
               value={formData.website}
               onChange={handleChange}
-             placeholder={t("website")}
+              placeholder={t("website")}
               className="w-full rounded-xl border border-ig-border bg-ig-surface px-4 py-3 text-sm outline-none focus:border-ig-muted"
             />
           </div>
@@ -183,72 +153,11 @@ const EditProfileMain = () => {
             />
           </div>
 
-          {/* AI profile suggestion */}
-          <div className="rounded-xl border border-ig-border p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold">
-                 {t("accountSuggestionsTitle")}
-                </p>
-                <p className="mt-1 text-xs text-ig-muted">
-                  {t("accountSuggestionsDescription")}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowSuggestions(!showSuggestions)}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                  showSuggestions ? "bg-ig-blue" : "bg-ig-input"
-                }`}
-                aria-label={t("toggleAccountSuggestions")}
-                aria-pressed={showSuggestions}
-              >
-                <span
-                  className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-transform ${
-                    showSuggestions ? "translate-x-6" : "translate-x-1"
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
-
-          {/* Personal information */}
-          <div className="pt-2">
-            <h2 className="text-base font-bold">{t("personalInformation")}</h2>
-            <p className="mt-1 text-xs leading-relaxed text-ig-muted">
-              {t("personalInformationDescription")}
-            </p>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-semibold">{t("email")}</label>
-            <input
-              name="email"
-              value={formData.email}
-              readOnly
-              type="email"
-              placeholder={t("emailPlaceholder")}
-              className="w-full rounded-xl border border-ig-border bg-ig-hover px-4 py-3 text-sm text-ig-muted outline-none cursor-not-allowed"
-            />
-          </div>
-
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              {t("phoneNumber")}
+              {t("gender")}
             </label>
-            <input
-              name="phoneNumber"
-              value={formData.phoneNumber}
-              onChange={handleChange}
-              type="tel"
-              placeholder={t("phoneNumberPlaceholder")}
-              className="w-full rounded-xl border border-ig-border bg-ig-surface px-4 py-3 text-sm outline-none focus:border-ig-muted"
-            />
-          </div>
 
-          <div>
-            <label className="mb-2 block text-sm font-semibold">{t("gender")}</label>
             <div className="relative">
               <select
                 name="gender"
@@ -266,48 +175,55 @@ const EditProfileMain = () => {
                 className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ig-muted"
               />
             </div>
+
+            <p className="mt-2 text-sm text-ig-muted">
+              {t("genderPrivacyNote")}
+            </p>
           </div>
 
-          <div className="border-t border-ig-border pt-5">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between text-left"
-            >
-              <div>
-                <p className="text-sm font-semibold">{t("personalizedOptions")}</p>
-                <p className="mt-1 text-xs text-ig-muted">
-                  {t("personalizedOptionsDescription")}
-                </p>
-              </div>
-              <ChevronDown size={18} className="text-ig-muted" />
-            </button>
-          </div>
+          {/* AI profile suggestion */}
+          {/* Account Suggestions */}
+<div className="rounded-2xl border border-ig-border p-5">
+  <div className="flex items-center justify-between gap-4">
+    <div className="min-w-0">
+      <p className="text-base font-medium">
+        {t("accountSuggestionsTitle")}
+      </p>
 
-          <div className="border-t border-ig-border pt-5">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between text-left"
-            >
-              <div>
-                <p className="text-sm font-semibold">{t("seePersonalDetails")}</p>
-                <p className="mt-1 text-xs text-ig-muted">
-                  {t("seePersonalDetailsDescription")}
-                </p>
-              </div>
-              <ChevronDown size={18} className="text-ig-muted" />
-            </button>
-          </div>
+      <p className="mt-1 text-sm leading-5 text-ig-muted">
+        {t("accountSuggestionsDescription")}
+      </p>
+    </div>
 
-          {/* Submit */}
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="rounded-lg bg-ig-blue px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {isSaving ? t("saving") : t("save")}
-            </button>
-          </div>
+    {/* Toggle */}
+    <button
+      type="button"
+      onClick={() => setShowSuggestions((prev) => !prev)}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
+        showSuggestions ? "bg-[#0095f6]" : "bg-neutral-500"
+      }`}
+      aria-label={t("toggleAccountSuggestions")}
+      aria-pressed={showSuggestions}
+    >
+      <span
+        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+          showSuggestions ? "translate-x-5" : "translate-x-0"
+        }`}
+      />
+    </button>
+  </div>
+</div>
+
+{/* Submit Button */}
+<div className="pb-8 pt-2">
+  <button
+    type="submit"
+    disabled={isSaving}
+    className="w-full rounded-xl bg-[#0095f6] px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-[#1877f2] disabled:cursor-not-allowed disabled:opacity-60"
+  >
+    {isSaving ? t("saving") : t("submit")}
+  </button>
+</div>
         </form>
       </div>
     </main>

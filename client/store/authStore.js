@@ -11,6 +11,16 @@ const useAuthStore = create((set) => ({
     localStorage.setItem("accessToken", token);
     localStorage.setItem("user", JSON.stringify(user));
 
+    const supportedLanguages = ["en", "es", "hi", "pt", "zh", "fr"];
+
+    const language = supportedLanguages.includes(user.language)
+      ? user.language
+      : "en";
+
+    document.cookie = `NEXT_LOCALE=${language}; path=/; max-age=31536000; SameSite=Lax`;
+
+    document.documentElement.lang = language;
+
     set({
       user,
       token,
@@ -67,6 +77,9 @@ const useAuthStore = create((set) => ({
       });
     } catch (error) {
       console.error("Load user error:", error);
+      console.error("Error response:", error.response?.data);
+      console.error("Status code:", error.response?.status);
+      console.error("Request URL:", error.config?.url);
 
       set({
         loading: false,

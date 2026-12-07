@@ -38,7 +38,7 @@ export default async function RootLayout({
       </head>
 
       <body className={inter.className}>
-        <NextIntlClientProvider messages={messages}>
+        <NextIntlClientProvider locale={locale} messages={messages}>
           <AuthProvider>
             <LanguageProvider>
               <ThemeProvider>

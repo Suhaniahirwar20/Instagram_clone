@@ -235,6 +235,7 @@
     "personalInformation": "Personal information",
     "personalInformationDescription": "Provide your personal information, even if the account is used for a business, pet, or something else. This won't be part of your public profile.",
     "emailPlaceholder": "Email address",
+    "phoneNumber": "Phone number",
     "phoneNumberPlaceholder": "Phone number",
     "gender": "Gender",
     "preferNotToSay": "Prefer not to say",
@@ -296,6 +297,13 @@
     "addEmoji": "Add emoji",
     "postModalLikeCount": "{pluralCount, plural, one {{count} like} other {{count} likes}}",
     "logoutSuccess": "Logged out successfully",
-    "unlike": "Unlike"
+    "unlike": "Unlike",
+    "settingsVerifyMobile": "Verify Mobile",
+    "settingsMobileVerification": "Mobile Verification",
+    "settingsSmsOtpDescription": "Enter the 6-digit verification code sent to your registered mobile number to change your language to",
+    "genderPrivacyNote": "This won’t be part of your public profile.",
+    "submit": "Submit",
+    "cancel": "Cancel",
+"continue": "Continue"
   }
 }

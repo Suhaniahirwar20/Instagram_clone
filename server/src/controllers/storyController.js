@@ -462,21 +462,14 @@ export const createHighlight = async (req, res) => {
     const { title, stories, coverImage = "" } = req.body;
 
     if (
-  typeof title !== "string" ||
-  !title.trim() ||
-  title.trim().length > 30
-) {
-  return res.status(400).json({
-    message: "Title must contain between 1 and 30 characters.",
-  });
-}
-    // Validate highlight title
-    if (!title || !title.trim()) {
+      typeof title !== "string" ||
+      !title.trim() ||
+      title.trim().length > 30
+    ) {
       return res.status(400).json({
-        message: "Please provide a highlight title.",
+        message: "Title must contain between 1 and 30 characters.",
       });
     }
-
     // Validate story IDs
     if (!Array.isArray(stories) || stories.length === 0) {
       return res.status(400).json({
@@ -644,7 +637,6 @@ export const deleteHighlight = async (req, res) => {
   }
 };
 
-
 export const addStoryToHighlight = async (req, res) => {
   try {
     const { highlightId, storyId } = req.params;
@@ -719,7 +711,7 @@ export const removeStoryFromHighlight = async (req, res) => {
 
     // Check whether the story exists in this highlight
     const storyExists = highlight.stories.some(
-      (id) => id.toString() === storyId
+      (id) => id.toString() === storyId,
     );
 
     if (!storyExists) {
@@ -730,7 +722,7 @@ export const removeStoryFromHighlight = async (req, res) => {
 
     // Remove only the selected story ID
     highlight.stories = highlight.stories.filter(
-      (id) => id.toString() !== storyId
+      (id) => id.toString() !== storyId,
     );
 
     await highlight.save();
@@ -747,7 +739,6 @@ export const removeStoryFromHighlight = async (req, res) => {
     });
   }
 };
-
 
 export const deleteStory = async (req, res) => {
   try {
@@ -770,14 +761,12 @@ export const deleteStory = async (req, res) => {
     // Remove the story from all highlights
     await StoryHighlight.updateMany(
       { stories: story._id },
-      { $pull: { stories: story._id } }
+      { $pull: { stories: story._id } },
     );
 
     // Delete all media from Cloudinary
     const mediaDeletionResults = await Promise.allSettled(
-      story.media.map((media) =>
-        deleteStoryMedia(media.publicId, media.type)
-      )
+      story.media.map((media) => deleteStoryMedia(media.publicId, media.type)),
     );
 
     // Mark the story as deleted
@@ -787,7 +776,7 @@ export const deleteStory = async (req, res) => {
     return res.status(200).json({
       message: "Story deleted successfully.",
       mediaCleanupPending: mediaDeletionResults.some(
-        (result) => result.status === "rejected"
+        (result) => result.status === "rejected",
       ),
     });
   } catch (error) {
