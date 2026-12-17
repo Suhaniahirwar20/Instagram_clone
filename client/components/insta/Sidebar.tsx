@@ -14,6 +14,9 @@ import {
   Sun,
   Moon,
   LogOut,
+  Crown,
+  Shield,
+  UserRound,
 } from "lucide-react";
 import { useTheme } from "@/lib/theme-context";
 import { mockConversations } from "@/lib/mock-data";
@@ -28,6 +31,7 @@ import { useTranslations } from "next-intl";
 
 const Sidebar = () => {
   const t = useTranslations("Common");
+  const tAdmin = useTranslations("Admin");
   const totalUnread = mockConversations.reduce((s, c) => s + c.unread, 0);
   const { theme, toggle } = useTheme();
   const pathname = usePathname();
@@ -37,7 +41,14 @@ const Sidebar = () => {
   const { open: openCreate } = useCreateModal();
 
   const navItems: {
-    key: "home" | "search" | "explore" | "reels" | "messages" | "notifications";
+    key:
+      | "home"
+      | "search"
+      | "explore"
+      | "reels"
+      | "messages"
+      | "notifications"
+      | "subscription";
     icon: typeof Home;
     href: string;
     badge: number;
@@ -58,10 +69,17 @@ const Sidebar = () => {
       href: "/notifications",
       badge: 0,
     },
+    {
+      key: "subscription",
+      icon: Crown,
+      href: "/subscription",
+      badge: 0,
+    },
   ];
 
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const isAdmin = user?.role === "ADMIN" || user?.role === "admin";
 
   const handlelogout = async () => {
     if (loggingOut) return;
@@ -80,7 +98,6 @@ const Sidebar = () => {
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
-      // Always clear local authentication.
       logout();
       router.replace("/login");
     }
@@ -182,17 +199,38 @@ const Sidebar = () => {
           href="/profile"
           className={`flex items-center gap-4 px-3 py-3 rounded-lg hover:bg-ig-hover transition-colors ${isActive("/profile") ? "font-bold" : ""}`}
         >
-          <div className="w-6 h-6 rounded-full overflow-hidden shrink-0">
-            <img
-              src={user?.profilePicture || "/default-avatar.png"}
-              alt={user?.username || t("user")}
-              className="w-full h-full object-cover"
-            />
+          <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 bg-ig-hover flex items-center justify-center">
+            {user?.profilePicture ? (
+              <img
+                src={user.profilePicture}
+                alt={user?.username || t("user")}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <UserRound size={16} className="text-ig-muted" />
+            )}
           </div>
           <span className="hidden xl:block text-[15px] text-ig-text">
             {t("profile")}
           </span>
         </Link>
+
+        {/* Admin Dashboard Link (Admins only) */}
+        {isAdmin && (
+          <Link
+            href="/admin"
+            className={`flex items-center gap-4 px-3 py-3 rounded-lg hover:bg-ig-hover transition-colors ${isActive("/admin") ? "font-bold" : ""}`}
+          >
+            <Shield
+              size={24}
+              strokeWidth={1.8}
+              className="shrink-0 text-[#cc2366]"
+            />
+            <span className="hidden xl:block text-[15px] text-ig-text">
+              {tAdmin("Admin dashboard")}
+            </span>
+          </Link>
+        )}
       </div>
 
       {/* More */}

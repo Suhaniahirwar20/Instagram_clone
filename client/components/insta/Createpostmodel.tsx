@@ -1,15 +1,33 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ImageIcon, MapPin, X } from "lucide-react";
+import {
+  CalendarClock,
+  ChevronDown,
+  ChevronLeft,
+  Crown,
+  ImageIcon,
+  MapPin,
+  UserPlus,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { uploadImage } from "@/lib/imgbbService";
 import axiosInstance from "@/lib/axios";
 import { toast } from "../ui/toast";
 import useAuthStore from "@/store/authStore";
+import useSubscriptionStore from "@/store/subscriptionStore";
+import UpgradePlanModal from "./UpgradePlanModal";
 import { useTranslations } from "next-intl";
 
 type Stage = "select" | "crop" | "share";
 type AspectRatio = "original" | "1:1" | "4:5" | "16:9";
+
+const MAX_SCHEDULED_POSTS = 2;
+
+const toLocalDateTimeInput = (date: Date) => {
+  const offsetMs = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+};
 
 const sampleImages = [
   "https://images.pexels.com/photos/3225517/pexels-photo-3225517.jpeg?auto=compress&cs=tinysrgb&w=300",
@@ -66,6 +84,10 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
   const [ratio, setRatio] = useState<AspectRatio>("1:1");
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState("");
+  const [taggedUsersInput, setTaggedUsersInput] = useState("");
+  const [isScheduled, setIsScheduled] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [activeScheduledCount, setActiveScheduledCount] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState(false);
@@ -73,8 +95,45 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [enhancedCaption, setEnhancedCaption] = useState(false);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [limitErrorMessage, setLimitErrorMessage] = useState<
+    string | undefined
+  >(undefined);
 
   const user = useAuthStore((state) => state.user);
+  const subscription = useSubscriptionStore((state) => state.subscription);
+  const fetchSubscription = useSubscriptionStore(
+    (state) => state.fetchSubscription,
+  );
+  const setSubscription = useSubscriptionStore(
+    (state) => state.setSubscription,
+  );
+
+  useEffect(() => {
+    void fetchSubscription();
+
+    // Fetch current active scheduled posts count to enforce the 2-post limit in UI
+    axiosInstance
+      .get("/scheduled-posts?status=scheduled")
+      .then((res) => {
+        setActiveScheduledCount((res.data?.data || []).length);
+      })
+      .catch(() => {});
+  }, [fetchSubscription]);
+
+  const baseUsed =
+    subscription?.plan === "free"
+      ? (subscription?.lifetimeFreePostsUsed ?? subscription?.postsUsed ?? 0)
+      : (subscription?.postsUsed ?? 0);
+  const effectiveUsed = baseUsed + activeScheduledCount;
+  const isQuotaReached = Boolean(
+    subscription &&
+    !subscription.isUnlimited &&
+    subscription.postLimit !== null &&
+    effectiveUsed >= subscription.postLimit,
+  );
+
+  const isScheduleQueueFull = activeScheduledCount >= MAX_SCHEDULED_POSTS;
 
   const handleenhancedcaption = async () => {
     if (!caption.trim()) {
@@ -186,6 +245,40 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
       return;
     }
 
+    if (isQuotaReached) {
+      setLimitErrorMessage(
+        t("postLimitReachedMessage", {
+          limit: subscription?.postLimit ?? 0,
+          planName: subscription?.planName ?? "",
+        }),
+      );
+      setUpgradeModalOpen(true);
+      return;
+    }
+
+    if (isScheduled) {
+      if (isScheduleQueueFull) {
+        toast.add({
+          type: "error",
+          title: "Maximum 2 scheduled posts allowed at a time.",
+        });
+        return;
+      }
+
+      const parsedDate = new Date(scheduledAt);
+      if (
+        !scheduledAt ||
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.getTime() <= Date.now()
+      ) {
+        toast.add({
+          type: "error",
+          title: "Please select a valid future date and time.",
+        });
+        return;
+      }
+    }
+
     if (sharing) return;
 
     setSharing(true);
@@ -194,24 +287,56 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
       // Step 1: Upload image
       const uploadedImage = await uploadImage(selectedFile);
 
-      console.log("Uploaded image:", uploadedImage);
+      // Parse comma-separated @usernames or ObjectIds for backend resolution
+      const taggedUsers = taggedUsersInput
+        .split(",")
+        .map((v) => v.trim())
+        .filter(Boolean);
 
-      // Step 2: Create post
-      const res = await axiosInstance.post("/posts", {
-        caption,
-        location,
-        media: [uploadedImage],
-      });
+      // Step 2: Create immediate or scheduled post
+      if (isScheduled) {
+        const res = await axiosInstance.post("/scheduled-posts", {
+          caption,
+          location,
+          taggedUsers,
+          media: [
+            {
+              url: uploadedImage.url || uploadedImage,
+              type: "image",
+            },
+          ],
+          scheduledAt: new Date(scheduledAt).toISOString(),
+        });
 
-      if (!res.data.success) {
-        throw new Error(res.data.message || t("failedToCreatePost"));
+        if (!res.data.success) {
+          throw new Error(res.data.message || "Failed to schedule post");
+        }
+
+        toast.add({
+          type: "success",
+          title: "Post scheduled successfully!",
+        });
+      } else {
+        const res = await axiosInstance.post("/posts", {
+          caption,
+          location,
+          taggedUsers,
+          media: [uploadedImage],
+        });
+
+        if (!res.data.success) {
+          throw new Error(res.data.message || t("failedToCreatePost"));
+        }
+
+        if (res.data.subscription) {
+          setSubscription(res.data.subscription);
+        }
+
+        toast.add({
+          type: "success",
+          title: t("postedSuccessfully"),
+        });
       }
-
-      // Step 3: Show success
-      toast.add({
-        type: "success",
-        title: t("postedSuccessfully"),
-      });
 
       setShared(true);
 
@@ -219,6 +344,9 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
       setTimeout(() => {
         setCaption("");
         setLocation("");
+        setTaggedUsersInput("");
+        setIsScheduled(false);
+        setScheduledAt("");
         setSelectedFile(null);
         setImage(null);
         setStage("select");
@@ -228,17 +356,27 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
     } catch (error: any) {
       console.error("Post creation error:", error);
 
-      toast.add({
-        type: "error",
-        title:
-          error.response?.data?.message ||
-          error.message ||
-          t("unableToPublishPost"),
-      });
+      if (
+        error.response?.status === 403 &&
+        error.response?.data?.code === "POST_LIMIT_REACHED"
+      ) {
+        setLimitErrorMessage(error.response?.data?.message);
+        setUpgradeModalOpen(true);
+        void fetchSubscription();
+      } else {
+        toast.add({
+          type: "error",
+          title:
+            error.response?.data?.message ||
+            error.message ||
+            t("unableToPublishPost"),
+        });
+      }
     } finally {
       setSharing(false);
     }
   };
+
   const imgClass = aspectOptions.find((o) => o.value === ratio)?.css ?? "";
   const title = {
     select: t("createNewPost"),
@@ -254,10 +392,14 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
     } else onClose();
   };
 
+  const minScheduleTime = toLocalDateTimeInput(
+    new Date(Date.now() + 2 * 60 * 1000),
+  );
+
   return (
     <div className="fixed inset-0 z-[150] bg-black/70 flex items-center justify-center p-4">
       <div
-        className="bg-white rounded-xl overflow-hidden w-full max-w-[860px] shadow-2xl flex flex-col"
+        className="bg-card text-card-foreground border border-border rounded-xl overflow-hidden w-full max-w-[860px] shadow-2xl flex flex-col"
         style={{ maxHeight: "92vh" }}
       >
         {/* Header */}
@@ -273,7 +415,26 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
               <ChevronLeft size={22} strokeWidth={2} />
             )}
           </button>
-          <h2 className="text-sm font-semibold text-ig-text">{title}</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-ig-text">{title}</h2>
+            {subscription && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  isQuotaReached
+                    ? "bg-red-500/15 text-red-600"
+                    : "bg-[#E7F3FF] text-[#0064E0] dark:bg-[#0064E0]/20 dark:text-[#4599FF]"
+                }`}
+              >
+                <Crown size={11} />
+                {subscription.isUnlimited
+                  ? t("planUnlimited", { planName: subscription.planName })
+                  : t("postsUsedQuota", {
+                      used: effectiveUsed,
+                      limit: subscription.postLimit ?? 0,
+                    })}
+              </span>
+            )}
+          </div>
           {stage === "select" ? (
             <div className="w-8" />
           ) : stage === "crop" ? (
@@ -289,7 +450,17 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
               disabled={sharing || shared}
               className="text-sm font-semibold text-[#0095f6] hover:text-[#1877f2] disabled:opacity-50 transition-colors"
             >
-              {shared ? t("shared") : sharing ? t("sharing") : t("share")}
+              {shared
+                ? isScheduled
+                  ? "Scheduled"
+                  : t("shared")
+                : sharing
+                  ? isScheduled
+                    ? "Scheduling..."
+                    : t("sharing")
+                  : isScheduled
+                    ? "Schedule"
+                    : t("share")}
             </button>
           )}
         </div>
@@ -460,6 +631,78 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                   <MapPin size={18} className="text-ig-muted shrink-0" />
                 </div>
 
+                {/* Tag Users */}
+                <div className="flex items-center justify-between px-4 py-3">
+                  <input
+                    type="text"
+                    value={taggedUsersInput}
+                    onChange={(e) => setTaggedUsersInput(e.target.value)}
+                    placeholder="Tag users (e.g. @rahul, @priya)"
+                    className="text-sm text-ig-text placeholder:text-ig-muted outline-none flex-1 bg-transparent"
+                  />
+                  <UserPlus size={18} className="text-ig-muted shrink-0" />
+                </div>
+
+                {/* Schedule Post Toggle & Date Picker */}
+                <div className="px-4 py-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <CalendarClock size={18} className="text-[#0095f6]" />
+                      <div>
+                        <p className="text-sm font-medium text-ig-text">
+                          Schedule Post
+                        </p>
+                        <p className="text-xs text-ig-muted">
+                          {activeScheduledCount}/{MAX_SCHEDULED_POSTS} scheduled
+                          slots used
+                        </p>
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={isScheduled}
+                        disabled={isScheduleQueueFull && !isScheduled}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setIsScheduled(checked);
+                          if (checked && !scheduledAt) {
+                            setScheduledAt(
+                              toLocalDateTimeInput(
+                                new Date(Date.now() + 15 * 60 * 1000),
+                              ),
+                            );
+                          }
+                        }}
+                        className="sr-only peer"
+                      />
+                      <div className="w-10 h-6 bg-ig-border rounded-full peer-checked:bg-[#0095f6] peer-disabled:opacity-40 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-ig-surface after:rounded-full after:h-5 after:w-5 after:transition-transform peer-checked:after:translate-x-4" />
+                    </label>
+                  </div>
+
+                  {isScheduleQueueFull && (
+                    <p className="mt-2 text-xs text-amber-600">
+                      You already have 2 active scheduled posts. Cancel or wait
+                      for one to publish before scheduling another.
+                    </p>
+                  )}
+
+                  {isScheduled && (
+                    <div className="mt-3">
+                      <label className="block text-xs font-medium text-ig-muted mb-1">
+                        Publish Date & Time (Local Time)
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={scheduledAt}
+                        min={minScheduleTime}
+                        onChange={(e) => setScheduledAt(e.target.value)}
+                        className="w-full text-sm text-ig-text border border-ig-border rounded-lg px-3 py-2 outline-none focus:border-[#0095f6] bg-transparent"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {/* Accessibility */}
                 <div>
                   <button
@@ -550,7 +793,9 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                       </svg>
                     </div>
                     <p className="text-lg font-semibold text-ig-text">
-                      {t("postSharedSuccess")}
+                      {isScheduled
+                        ? "Post scheduled successfully!"
+                        : t("postSharedSuccess")}
                     </p>
                   </div>
                 )}
@@ -559,6 +804,16 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
           )}
         </div>
       </div>
+
+      <UpgradePlanModal
+        open={upgradeModalOpen}
+        onClose={() => setUpgradeModalOpen(false)}
+        onNavigate={onClose}
+        planName={subscription?.planName}
+        postsUsed={effectiveUsed}
+        postLimit={subscription?.postLimit}
+        message={limitErrorMessage}
+      />
     </div>
   );
 };

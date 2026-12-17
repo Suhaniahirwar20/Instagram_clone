@@ -1,15 +1,21 @@
 import mongoose from "mongoose";
 import Story from "../models/storyModel.js";
-import StoryHighlight from "../models/storyHighlightModel.js";
 import {
   uploadStoryMedia,
   deleteStoryMedia,
 } from "../services/storyMediaService.js";
+import {
+  removeStoryFromAllHighlights,
+  updateHighlightCover,
+} from "../services/storyHighlightService.js";
 import Follow from "../models/followModel.js";
 import CloseFriend from "../models/closeFriendModel.js";
 import StoryView from "../models/storyViewModel.js";
 import StoryInteraction from "../models/storyInteractionModel.js";
+import Conversation from "../models/conversationModel.js";
+import Message from "../models/messageModel.js";
 import User from "../models/userModel.js";
+import { emitToUser } from "../socket.js";
 
 export const createStory = async (req, res) => {
   const uploadedMedia = [];
@@ -118,9 +124,23 @@ export const getStories = async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
+    const storyIds = stories.map((story) => story._id);
+
+    const viewedSlides = await StoryView.find({
+      viewer: currentUserId,
+      story: { $in: storyIds },
+    })
+      .select("story media")
+      .lean();
+
+    const viewedSlideIds = viewedSlides.map(
+      (view) => `${view.story.toString()}:${view.media.toString()}`,
+    );
+
     return res.status(200).json({
       count: stories.length,
       stories,
+      viewedSlideIds,
     });
   } catch (error) {
     console.error("Get stories error:", error);
@@ -134,9 +154,20 @@ export const getStories = async (req, res) => {
 export const viewStory = async (req, res) => {
   try {
     const { storyId } = req.params;
+    const { mediaId } = req.body;
     const viewerId = req.user._id;
 
-    // Find the story
+    // Validate IDs
+    if (
+      !mongoose.Types.ObjectId.isValid(storyId) ||
+      !mongoose.Types.ObjectId.isValid(mediaId)
+    ) {
+      return res.status(400).json({
+        message: "Invalid story or media ID.",
+      });
+    }
+
+    // Find active story
     const story = await Story.findOne({
       _id: storyId,
       isArchived: false,
@@ -149,7 +180,17 @@ export const viewStory = async (req, res) => {
         message: "Story not found or expired.",
       });
     }
-    // Do not count the owner's own views
+
+    // Find the exact slide
+    const media = story.media.id(mediaId);
+
+    if (!media) {
+      return res.status(404).json({
+        message: "Story slide not found.",
+      });
+    }
+
+    // Do not count owner's own views
     if (story.user.toString() === viewerId.toString()) {
       return res.status(200).json({
         message: "You are viewing your own story.",
@@ -157,7 +198,7 @@ export const viewStory = async (req, res) => {
       });
     }
 
-    // Check whether the viewer has permission
+    // Check viewing permission
     let hasAccess = false;
 
     if (story.privacy === "public") {
@@ -180,50 +221,141 @@ export const viewStory = async (req, res) => {
       });
     }
 
-    // Get completion percentage from request
     const completionPercentage = Math.min(
       100,
       Math.max(0, Number(req.body.completionPercentage) || 0),
     );
 
-    // Create or update viewer record
-    const view = await StoryView.findOneAndUpdate(
-      {
-        story: storyId,
-        viewer: viewerId,
-      },
-      {
-        $inc: { viewCount: 1 },
-        $set: { lastViewedAt: new Date() },
-        $max: { completionPercentage },
-        $setOnInsert: {
-          viewedAt: new Date(),
-          completed: false,
-        },
-      },
-      {
-        new: true,
-        upsert: true,
-        runValidators: true,
-        setDefaultsOnInsert: false,
-      },
-    );
+    const watchDuration = Math.max(0, Number(req.body.watchDuration) || 0);
 
-    // Update completion status
-    if (view.completionPercentage >= 100 && !view.completed) {
-      view.completed = true;
-      await view.save();
+    const existingView = await StoryView.findOne({
+      story: storyId,
+      media: mediaId,
+      viewer: viewerId,
+    });
+
+    let view;
+    let isNewViewer = false;
+    let newlyCompleted = false;
+
+    if (existingView) {
+      const wasCompleted = existingView.completed;
+
+      view = await StoryView.findOneAndUpdate(
+        {
+          _id: existingView._id,
+        },
+        {
+          $inc: { viewCount: 1 },
+          $set: {
+            viewedAt: new Date(),
+            lastViewedAt: new Date(),
+            watchDuration,
+          },
+          $max: { completionPercentage },
+        },
+        {
+          new: true,
+          runValidators: true,
+        },
+      );
+
+      if (completionPercentage >= 100 && !wasCompleted) {
+        view.completed = true;
+        await view.save();
+        newlyCompleted = true;
+      }
+    } else {
+      try {
+        view = await StoryView.create({
+          story: storyId,
+          media: mediaId,
+          viewer: viewerId,
+          viewCount: 1,
+          watchDuration,
+          completionPercentage,
+          completed: completionPercentage >= 100,
+        });
+
+        isNewViewer = true;
+        newlyCompleted = completionPercentage >= 100;
+      } catch (error) {
+        // Handle simultaneous first views by the same user
+        if (error.code !== 11000) {
+          throw error;
+        }
+
+        view = await StoryView.findOneAndUpdate(
+          {
+            story: storyId,
+            media: mediaId,
+            viewer: viewerId,
+          },
+          {
+            $inc: { viewCount: 1 },
+            $set: {
+              viewedAt: new Date(),
+              lastViewedAt: new Date(),
+              watchDuration,
+            },
+            $max: { completionPercentage },
+          },
+          {
+            new: true,
+            runValidators: true,
+          },
+        );
+
+        if (completionPercentage >= 100 && !view.completed) {
+          view.completed = true;
+          await view.save();
+          newlyCompleted = true;
+        }
+      }
     }
 
+    // Update cached statistics for this slide
+    const statsUpdate = {
+      $inc: {
+        "media.$.stats.totalViews": 1,
+      },
+    };
+
+    if (isNewViewer) {
+      statsUpdate.$inc["media.$.stats.uniqueViewers"] = 1;
+    }
+
+    if (newlyCompleted) {
+      statsUpdate.$inc["media.$.stats.completedCount"] = 1;
+    }
+
+    await Story.updateOne(
+      {
+        _id: storyId,
+        "media._id": mediaId,
+      },
+      statsUpdate,
+    );
+
+    emitToUser(story.user, "story-view-updated", {
+      storyId: story._id,
+      mediaId,
+      viewerId,
+      isNewViewer,
+      newlyCompleted,
+      viewedAt: view.lastViewedAt || new Date(),
+    });
+
     return res.status(200).json({
-      message: "Story view recorded successfully.",
+      message: "Slide view recorded successfully.",
       view,
+      mediaId,
     });
   } catch (error) {
-    console.error("View story error:", error);
+    console.error("View story slide error:", error);
 
     return res.status(500).json({
-      message: "Failed to record story view.",
+      message: "Failed to record slide view.",
     });
   }
 };
@@ -231,10 +363,20 @@ export const viewStory = async (req, res) => {
 export const interactWithStory = async (req, res) => {
   try {
     const { storyId } = req.params;
-    const { type, reaction, message } = req.body;
+    const { mediaId, type, reaction, message } = req.body;
     const userId = req.user._id;
 
-    // Find an active story
+    // Validate IDs
+    if (
+      !mongoose.Types.ObjectId.isValid(storyId) ||
+      !mongoose.Types.ObjectId.isValid(mediaId)
+    ) {
+      return res.status(400).json({
+        message: "Invalid story or media ID.",
+      });
+    }
+
+    // Find active story
     const story = await Story.findOne({
       _id: storyId,
       isArchived: false,
@@ -248,14 +390,23 @@ export const interactWithStory = async (req, res) => {
       });
     }
 
-    // Check story owner's own interaction
+    // Validate individual slide
+    const media = story.media.id(mediaId);
+
+    if (!media) {
+      return res.status(404).json({
+        message: "Story slide not found.",
+      });
+    }
+
+    // Owner cannot interact with own story
     if (story.user.toString() === userId.toString()) {
       return res.status(403).json({
         message: "You cannot interact with your own story.",
       });
     }
 
-    // Check permission to view the story
+    // Check viewing permission
     let hasAccess = false;
 
     if (story.privacy === "public") {
@@ -278,31 +429,39 @@ export const interactWithStory = async (req, res) => {
       });
     }
 
-    // Validate interaction type
     if (!["reaction", "reply"].includes(type)) {
       return res.status(400).json({
         message: "Invalid interaction type.",
       });
     }
 
-    // Validate reaction
+    // ========================================
+    // REACTION
+    // ========================================
     if (type === "reaction") {
-      if (!reaction || typeof reaction !== "string") {
+      if (!reaction || typeof reaction !== "string" || !reaction.trim()) {
         return res.status(400).json({
           message: "Please provide a valid reaction.",
         });
       }
 
-      // One current reaction per user per story
+      const existingReaction = await StoryInteraction.findOne({
+        story: storyId,
+        media: mediaId,
+        user: userId,
+        type: "reaction",
+      });
+
       const interaction = await StoryInteraction.findOneAndUpdate(
         {
           story: storyId,
+          media: mediaId,
           user: userId,
           type: "reaction",
         },
         {
           $set: {
-            reaction,
+            reaction: reaction.trim(),
             message: "",
           },
         },
@@ -310,16 +469,77 @@ export const interactWithStory = async (req, res) => {
           new: true,
           upsert: true,
           runValidators: true,
+          setDefaultsOnInsert: true,
         },
       );
+
+      let conversation = await Conversation.findOne({
+        isGroup: false,
+        participants: { $all: [userId, story.user], $size: 2 },
+      });
+      if (!conversation) {
+        conversation = await Conversation.create({
+          participants: [userId, story.user],
+          isGroup: false,
+        });
+      }
+
+      const reactionMessage = await Message.create({
+        conversation: conversation._id,
+        sender: userId,
+        text: reaction.trim(),
+        storyReaction: {
+          story: story._id,
+          media: media._id,
+          previewUrl: media.url,
+          reaction: reaction.trim(),
+        },
+      });
+      await Conversation.findByIdAndUpdate(conversation._id, {
+        lastMessage: reactionMessage._id,
+        lastMessageAt: reactionMessage.createdAt,
+      });
+      const populatedReactionMessage = await Message.findById(
+        reactionMessage._id,
+      ).populate("sender", "username fullName profilePicture isVerified");
+
+      // Count only the first reaction from this user on this slide
+      if (!existingReaction) {
+        await Story.updateOne(
+          {
+            _id: storyId,
+            "media._id": mediaId,
+          },
+          {
+            $inc: {
+              "media.$.stats.reactionsCount": 1,
+            },
+          },
+        );
+      }
+
+      emitToUser(story.user, "story-reaction-updated", {
+        storyId: story._id,
+        mediaId,
+        interaction,
+      });
+      emitToUser(
+        story.user,
+        "new-message-notification",
+        populatedReactionMessage,
+      );
+      emitToUser(userId, "new-message-notification", populatedReactionMessage);
 
       return res.status(200).json({
         message: "Reaction saved successfully.",
         interaction,
+        chatMessage: populatedReactionMessage,
       });
     }
 
-    // Validate reply
+    // ========================================
+    // REPLY
+    // ========================================
     if (type === "reply") {
       if (!message || typeof message !== "string" || !message.trim()) {
         return res.status(400).json({
@@ -329,9 +549,29 @@ export const interactWithStory = async (req, res) => {
 
       const interaction = await StoryInteraction.create({
         story: storyId,
+        media: mediaId,
         user: userId,
         type: "reply",
         message: message.trim(),
+      });
+
+      // Every new reply increments the slide's reply count
+      await Story.updateOne(
+        {
+          _id: storyId,
+          "media._id": mediaId,
+        },
+        {
+          $inc: {
+            "media.$.stats.repliesCount": 1,
+          },
+        },
+      );
+
+      emitToUser(story.user, "story-reply-updated", {
+        storyId: story._id,
+        mediaId,
+        interaction,
       });
 
       return res.status(201).json({
@@ -352,6 +592,12 @@ export const addCloseFriend = async (req, res) => {
   try {
     const { friendId } = req.params;
     const userId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        message: "Invalid user ID.",
+      });
+    }
 
     // A user cannot add themselves
     if (userId.toString() === friendId) {
@@ -426,10 +672,44 @@ export const getCloseFriends = async (req, res) => {
   }
 };
 
+// Add to controllers/storyController.js
+export const searchCloseFriendCandidates = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const q = (req.query.q || "").trim();
+
+    if (!q) {
+      return res.status(200).json({ users: [] });
+    }
+
+    const users = await User.find({
+      _id: { $ne: userId },
+      $or: [
+        { username: { $regex: q, $options: "i" } },
+        { fullName: { $regex: q, $options: "i" } },
+      ],
+    })
+      .select("username fullName profilePicture")
+      .limit(20)
+      .lean();
+
+    return res.status(200).json({ users });
+  } catch (error) {
+    console.error("Search close friend candidates error:", error);
+    return res.status(500).json({ message: "Failed to search users." });
+  }
+};
+
 export const removeCloseFriend = async (req, res) => {
   try {
     const { friendId } = req.params;
     const userId = req.user._id;
+
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        message: "Invalid user ID.",
+      });
+    }
 
     // Find and remove the Close Friend relationship
     const removedFriend = await CloseFriend.findOneAndDelete({
@@ -456,296 +736,45 @@ export const removeCloseFriend = async (req, res) => {
   }
 };
 
-export const createHighlight = async (req, res) => {
+// controllers/storyController.js
+export const getArchivedStories = async (req, res) => {
   try {
-    const userId = req.user._id;
-    const { title, stories, coverImage = "" } = req.body;
-
-    if (
-      typeof title !== "string" ||
-      !title.trim() ||
-      title.trim().length > 30
-    ) {
-      return res.status(400).json({
-        message: "Title must contain between 1 and 30 characters.",
-      });
-    }
-    // Validate story IDs
-    if (!Array.isArray(stories) || stories.length === 0) {
-      return res.status(400).json({
-        message: "Please select at least one story.",
-      });
-    }
-
-    if (stories.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
-      return res.status(400).json({
-        message: "Invalid story ID.",
-      });
-    }
-
-    // Remove duplicate story IDs
-    const uniqueStoryIds = [...new Set(stories.map(String))];
-
-    // Verify that all selected stories belong to the logged-in user
-    const userStories = await Story.find({
-      _id: { $in: uniqueStoryIds },
-      user: userId,
+    const stories = await Story.find({
+      user: req.user._id,
+      isArchived: true,
       isDeleted: false,
-    }).distinct("_id");
-
-    if (userStories.length !== uniqueStoryIds.length) {
-      return res.status(400).json({
-        message: "Some selected stories are invalid or do not belong to you.",
-      });
-    }
-
-    // Create the highlight
-    const highlight = await StoryHighlight.create({
-      user: userId,
-      title: title.trim(),
-      coverImage,
-      stories: userStories,
-    });
-
-    return res.status(201).json({
-      message: "Highlight created successfully.",
-      highlight,
-    });
-  } catch (error) {
-    console.error("Create highlight error:", error);
-
-    return res.status(500).json({
-      message: "Failed to create highlight.",
-    });
-  }
-};
-
-export const getHighlights = async (req, res) => {
-  try {
-    const userId = req.user._id;
-
-    // Find all highlights created by the logged-in user
-    const highlights = await StoryHighlight.find({
-      user: userId,
     })
-      .populate({
-        path: "stories",
-        select: "media createdAt expiresAt",
-      })
       .sort({ createdAt: -1 })
       .lean();
 
     return res.status(200).json({
-      count: highlights.length,
-      highlights,
+      count: stories.length,
+      stories,
     });
   } catch (error) {
-    console.error("Get highlights error:", error);
-
-    return res.status(500).json({
-      message: "Failed to fetch highlights.",
-    });
+    console.error("Get archived stories error:", error);
+    return res
+      .status(500)
+      .json({ message: "Failed to fetch archived stories." });
   }
 };
 
-export const updateHighlight = async (req, res) => {
+export const deleteStoryMediaSlide = async (req, res) => {
   try {
-    const { highlightId } = req.params;
-    const userId = req.user._id;
-    const { title, coverImage } = req.body;
-
-    // Find the highlight and verify its owner
-    const highlight = await StoryHighlight.findOne({
-      _id: highlightId,
-      user: userId,
-    });
-
-    if (!highlight) {
-      return res.status(404).json({
-        message: "Highlight not found.",
-      });
-    }
-
-    // Update title if provided
-    if (title !== undefined) {
-      if (
-        typeof title !== "string" ||
-        !title.trim() ||
-        title.trim().length > 30
-      ) {
-        return res.status(400).json({
-          message: "Title must contain between 1 and 30 characters.",
-        });
-      }
-
-      highlight.title = title.trim();
-    }
-
-    // Update cover image if provided
-    if (coverImage !== undefined) {
-      if (typeof coverImage !== "string") {
-        return res.status(400).json({
-          message: "Invalid cover image.",
-        });
-      }
-
-      highlight.coverImage = coverImage.trim();
-    }
-
-    await highlight.save();
-
-    return res.status(200).json({
-      message: "Highlight updated successfully.",
-      highlight,
-    });
-  } catch (error) {
-    console.error("Update highlight error:", error);
-
-    return res.status(500).json({
-      message: "Failed to update highlight.",
-    });
-  }
-};
-
-export const deleteHighlight = async (req, res) => {
-  try {
-    const { highlightId } = req.params;
+    const { storyId, mediaId } = req.params;
     const userId = req.user._id;
 
-    // Find and delete the highlight owned by the logged-in user
-    const highlight = await StoryHighlight.findOneAndDelete({
-      _id: highlightId,
-      user: userId,
-    });
-
-    // Check whether the highlight exists
-    if (!highlight) {
-      return res.status(404).json({
-        message: "Highlight not found.",
-      });
-    }
-
-    return res.status(200).json({
-      message: "Highlight deleted successfully.",
-    });
-  } catch (error) {
-    console.error("Delete highlight error:", error);
-
-    return res.status(500).json({
-      message: "Failed to delete highlight.",
-    });
-  }
-};
-
-export const addStoryToHighlight = async (req, res) => {
-  try {
-    const { highlightId, storyId } = req.params;
-    const userId = req.user._id;
-
-    // Find the highlight owned by the logged-in user
-    const highlight = await StoryHighlight.findOne({
-      _id: highlightId,
-      user: userId,
-    });
-
-    if (!highlight) {
-      return res.status(404).json({
-        message: "Highlight not found.",
-      });
-    }
-
-    // Check whether the story exists and belongs to the user
-    const story = await Story.findOne({
-      _id: storyId,
-      user: userId,
-      isDeleted: false,
-    });
-
-    if (!story) {
-      return res.status(404).json({
-        message: "Story not found or does not belong to you.",
-      });
-    }
-
-    // Prevent adding the same story twice
-    if (highlight.stories.some((id) => id.toString() === storyId)) {
+    // Validate both IDs
+    if (
+      !mongoose.Types.ObjectId.isValid(storyId) ||
+      !mongoose.Types.ObjectId.isValid(mediaId)
+    ) {
       return res.status(400).json({
-        message: "This story is already in the highlight.",
+        message: "Invalid story or media ID.",
       });
     }
 
-    // Add the story to the highlight
-    highlight.stories.push(story._id);
-
-    await highlight.save();
-
-    return res.status(200).json({
-      message: "Story added to highlight successfully.",
-      highlight,
-    });
-  } catch (error) {
-    console.error("Add story to highlight error:", error);
-
-    return res.status(500).json({
-      message: "Failed to add story to highlight.",
-    });
-  }
-};
-
-export const removeStoryFromHighlight = async (req, res) => {
-  try {
-    const { highlightId, storyId } = req.params;
-    const userId = req.user._id;
-
-    // Find the highlight owned by the logged-in user
-    const highlight = await StoryHighlight.findOne({
-      _id: highlightId,
-      user: userId,
-    });
-
-    if (!highlight) {
-      return res.status(404).json({
-        message: "Highlight not found.",
-      });
-    }
-
-    // Check whether the story exists in this highlight
-    const storyExists = highlight.stories.some(
-      (id) => id.toString() === storyId,
-    );
-
-    if (!storyExists) {
-      return res.status(404).json({
-        message: "Story not found in this highlight.",
-      });
-    }
-
-    // Remove only the selected story ID
-    highlight.stories = highlight.stories.filter(
-      (id) => id.toString() !== storyId,
-    );
-
-    await highlight.save();
-
-    return res.status(200).json({
-      message: "Story removed from highlight successfully.",
-      highlight,
-    });
-  } catch (error) {
-    console.error("Remove story from highlight error:", error);
-
-    return res.status(500).json({
-      message: "Failed to remove story from highlight.",
-    });
-  }
-};
-
-export const deleteStory = async (req, res) => {
-  try {
-    const { storyId } = req.params;
-    const userId = req.user._id;
-
-    // Find the story and verify its owner
+    // Find the story and verify ownership
     const story = await Story.findOne({
       _id: storyId,
       user: userId,
@@ -758,32 +787,99 @@ export const deleteStory = async (req, res) => {
       });
     }
 
-    // Remove the story from all highlights
-    await StoryHighlight.updateMany(
-      { stories: story._id },
-      { $pull: { stories: story._id } },
+    // Find the exact media slide
+    const media = story.media.id(mediaId);
+
+    if (!media) {
+      return res.status(404).json({
+        message: "Story slide not found.",
+      });
+    }
+
+    const deletedMediaUrl = media.url;
+
+    const remainingMedia = story.media.filter(
+      (item) => item._id.toString() !== mediaId,
     );
 
-    // Delete all media from Cloudinary
-    const mediaDeletionResults = await Promise.allSettled(
-      story.media.map((media) => deleteStoryMedia(media.publicId, media.type)),
-    );
+    // Delete only the selected Cloudinary file
+    let mediaCleanupPending = false;
 
-    // Mark the story as deleted
-    story.isDeleted = true;
+    try {
+      const cloudinaryResult = await deleteStoryMedia(
+        media.publicId,
+        media.type,
+      );
+
+      if (
+        cloudinaryResult.result !== "ok" &&
+        cloudinaryResult.result !== "not found"
+      ) {
+        mediaCleanupPending = true;
+      }
+    } catch (error) {
+      console.error("Cloudinary story media deletion failed:", error);
+      mediaCleanupPending = true;
+    }
+
+    if (mediaCleanupPending) {
+      return res.status(500).json({
+        message: "Unable to delete story media. Please try again.",
+      });
+    }
+
+    // Remove analytics belonging to this slide only
+    await StoryView.deleteMany({
+      story: story._id,
+      media: mediaId,
+    });
+
+    await StoryInteraction.deleteMany({
+      story: story._id,
+      media: mediaId,
+    });
+
+    // If this was the last slide, delete the parent story
+    if (remainingMedia.length === 0) {
+      await removeStoryFromAllHighlights(story._id);
+
+      await Story.deleteOne({
+        _id: story._id,
+        user: userId,
+      });
+
+      return res.status(200).json({
+        message: "Story deleted successfully.",
+        deletedMediaId: mediaId,
+        storyDeleted: true,
+        mediaCleanupPending,
+      });
+    }
+
+    // Remove only the selected slide
+    story.media.pull(mediaId);
     await story.save();
 
+    // If the deleted slide was a highlight cover,
+    // replace it with another remaining slide
+    await updateHighlightCover(
+      story._id,
+      deletedMediaUrl,
+      remainingMedia[0].url,
+    );
+
     return res.status(200).json({
-      message: "Story deleted successfully.",
-      mediaCleanupPending: mediaDeletionResults.some(
-        (result) => result.status === "rejected",
-      ),
+      message: "Story slide deleted successfully.",
+      deletedMediaId: mediaId,
+      storyDeleted: false,
+      remainingMediaCount: remainingMedia.length,
+      mediaCleanupPending,
     });
   } catch (error) {
-    console.error("Delete story error:", error);
+    console.error("Delete story slide error:", error);
 
     return res.status(500).json({
-      message: "Failed to delete story.",
+      message: "Failed to delete story slide.",
     });
   }
 };

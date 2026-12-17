@@ -8,6 +8,8 @@ import { DMessage } from "@/lib/mock-data";
 import { socket } from "@/lib/socket";
 import useAuthStore from "@/store/authStore";
 import { useTranslations, useLocale } from "next-intl";
+import StoryViewer from "@/components/insta/StoryViewer";
+import { StoryGroup } from "@/components/insta/Stories";
 
 import {
   Check,
@@ -27,12 +29,16 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 const page = () => {
   const t = useTranslations("Common");
   const locale = useLocale();
 
   const user = useAuthStore((state) => state.user);
+  const searchParams = useSearchParams();
+  const targetUserId = searchParams.get("userId");
+
   const [loading, setLoading] = useState(true);
   const [conversations, setConversations] = useState<any[]>([]);
   const [message, setMessages] = useState<any[]>([]);
@@ -45,27 +51,58 @@ const page = () => {
     if (user?._id) {
       initialize();
     }
-  }, [user?._id]);
+  }, [user?._id, targetUserId]);
 
   const initialize = async () => {
     try {
       setLoading(true);
 
-      const followRes = await axiosInstance.get("/follow/following");
+      const convRes = await axiosInstance.get("/conversation");
 
-      const ids = followRes.data.users.map((u: any) => u._id);
+      const allConversations = convRes.data.conversations || [];
 
-      const convRes = await axiosInstance.post("/conversation", {
-        receiverId: ids,
-      });
+      setConversations(allConversations);
 
-      setConversations(convRes.data.conversations);
+      let selectedConversation = targetUserId
+        ? allConversations.find((conversation: any) =>
+          conversation.participants?.some(
+            (participant: any) =>
+              String(participant._id) === String(targetUserId),
+          ),
+        )
+        : allConversations[0];
 
-      if (convRes.data.conversations.length) {
-        openConversation(convRes.data.conversations[0]);
+      if (
+        !selectedConversation &&
+        targetUserId &&
+        String(targetUserId) !== String(user?._id)
+      ) {
+        try {
+          const createRes = await axiosInstance.post("/conversation", {
+            receiverId: [targetUserId],
+          });
+          const newConv = createRes.data.conversation || createRes.data;
+          if (newConv?._id) {
+            selectedConversation = newConv;
+            setConversations((prev) =>
+              prev.some((c) => c._id === newConv._id)
+                ? prev
+                : [newConv, ...prev],
+            );
+          }
+        } catch (createErr) {
+          console.error("Create conversation error:", createErr);
+        }
+      }
+
+      if (selectedConversation) {
+        await openConversation(selectedConversation);
+      } else {
+        setActiveConversation(null);
+        setMessages([]);
       }
     } catch (error) {
-      console.log(error);
+      console.error("Initialize messages error:", error);
     } finally {
       setLoading(false);
     }
@@ -85,7 +122,10 @@ const page = () => {
       `/conversation/${conversation._id}/messages`,
     );
 
-    setMessages(res.data.messages);
+    console.log("Messages API response:", res.data);
+    console.log("Messages received:", res.data.messages);
+
+    setMessages(res.data.messages || []);
 
     await axiosInstance.put(`/conversation/${conversation._id}/seen`);
   };
@@ -119,14 +159,86 @@ const page = () => {
   }, [activeConversation?._id]);
 
   useEffect(() => {
-    const seenHandler = ({ conversationId }: any) => {
-      if (conversationId !== activeConversation?._id) return;
+    const handleMessageNotification = (newMessage: any) => {
+      const conversationId =
+        newMessage.conversation?._id || newMessage.conversation;
+      if (!conversationId) return;
+
+      setConversations((previous) => {
+        const current = previous.find(
+          (item) => String(item._id) === String(conversationId),
+        );
+        if (!current) return previous;
+        const updated = {
+          ...current,
+          lastMessage: newMessage,
+          lastMessageAt: newMessage.createdAt,
+        };
+        return [
+          updated,
+          ...previous.filter(
+            (item) => String(item._id) !== String(conversationId),
+          ),
+        ];
+      });
+
+      if (String(conversationId) === String(activeConversation?._id)) {
+        setMessages((previous) =>
+          previous.some((item) => String(item._id) === String(newMessage._id))
+            ? previous
+            : [...previous, newMessage],
+        );
+      } else if (
+        !conversations.some(
+          (item) => String(item._id) === String(conversationId),
+        )
+      ) {
+        axiosInstance
+          .get("/conversation")
+          .then((response) => {
+            const found = (response.data.conversations || []).find(
+              (item: any) => String(item._id) === String(conversationId),
+            );
+            if (found)
+              setConversations((previous) =>
+                previous.some((item) => String(item._id) === String(found._id))
+                  ? previous.map((item) =>
+                    String(item._id) === String(found._id) ? found : item,
+                  )
+                  : [found, ...previous],
+              );
+          })
+          .catch((error) =>
+            console.error("Refresh conversations error:", error),
+          );
+      }
+    };
+    socket.on("new-message-notification", handleMessageNotification);
+    return () => {
+      socket.off("new-message-notification", handleMessageNotification);
+    };
+  }, [activeConversation?._id, conversations]);
+
+  useEffect(() => {
+    const seenHandler = ({ conversationId, userId }: any) => {
+      if (String(conversationId) !== String(activeConversation?._id)) {
+        return;
+      }
+
+      // Ignore the event if the current user is the one reading
+      if (String(userId) === String(user?._id)) return;
 
       setMessages((prev) =>
-        prev.map((m) => ({
-          ...m,
-          isSeen: true,
-        })),
+        prev.map((m) => {
+          const senderId = m.sender?._id || m.sender || m.senderId;
+
+          // Update only messages sent by the current user
+          if (String(senderId) === String(user?._id)) {
+            return { ...m, seen: true };
+          }
+
+          return m;
+        }),
       );
     };
 
@@ -135,7 +247,7 @@ const page = () => {
     return () => {
       socket.off("messages-seen", seenHandler);
     };
-  }, [activeConversation]);
+  }, [activeConversation?._id, user?._id]);
 
   // Search by username or full name
   const filtered = conversations.filter((c: any) => {
@@ -163,9 +275,8 @@ const page = () => {
         <div className="h-full flex border-x border-ig-border mx-auto max-w-[935px]">
           {/* Left: Conversation list */}
           <div
-            className={`w-full md:w-[350px] xl:w-[397px] shrink-0 flex flex-col border-r border-ig-border h-full ${
-              showChat ? "hidden md:flex" : "flex"
-            }`}
+            className={`w-full md:w-[350px] xl:w-[397px] shrink-0 flex flex-col border-r border-ig-border h-full ${showChat ? "hidden md:flex" : "flex"
+              }`}
           >
             {/* Header */}
             <div className="px-6 pt-5 pb-3 shrink-0">
@@ -239,14 +350,14 @@ const page = () => {
 
           {/* Right: Chat panel */}
           <div
-            className={`flex-1 flex flex-col h-full min-w-0 ${
-              showChat ? "flex" : "hidden md:flex"
-            }`}
+            className={`flex-1 flex flex-col h-full min-w-0 ${showChat ? "flex" : "hidden md:flex"
+              }`}
           >
             {activeConversation ? (
               <ChatPanel
                 conv={activeConversation}
                 messages={message}
+                setMessages={setMessages}
                 user={user}
                 onBack={() => setShowChat(false)}
               />
@@ -289,6 +400,129 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
   const typingRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showAiMenu, setShowAiMenu] = useState(false);
   const aiMenuRef = useRef<HTMLDivElement>(null);
+
+  const [storyViewerState, setStoryViewerState] = useState<{
+    groups: StoryGroup[];
+    initialGroupIndex: number;
+    initialSlideIndex: number;
+  } | null>(null);
+
+  const handleOpenStory = async (storyData: {
+    storyId?: string;
+    mediaId?: string;
+    ownerId: string;
+    ownerUsername: string;
+    ownerAvatar?: string;
+    previewUrl: string;
+    createdAt?: string;
+  }) => {
+    const defaultCreatedAt = storyData.createdAt || new Date().toISOString();
+    const defaultExpiresAt = new Date(
+      new Date(defaultCreatedAt).getTime() + 24 * 60 * 60 * 1000,
+    ).toISOString();
+
+    try {
+      const res = await axiosInstance.get("/stories");
+      const rawGroups: any[] = [
+        ...(res.data.ownStory ? [res.data.ownStory] : []),
+        ...(res.data.stories ||
+          res.data.groups ||
+          (Array.isArray(res.data) ? res.data : [])),
+      ];
+
+      const normalizedGroups: StoryGroup[] = rawGroups.map((g: any) => {
+        if (g.slides) return g;
+        const items = g.media || g.items || [g];
+        return {
+          user: {
+            _id: g.user?._id || storyData.ownerId,
+            username: g.user?.username || storyData.ownerUsername,
+            profilePic:
+              g.user?.profilePicture ||
+              g.user?.profilePic ||
+              storyData.ownerAvatar ||
+              "/default-avatar.png",
+          },
+          slides: items.map((m: any) => {
+            const slideCreated = m.createdAt || g.createdAt || defaultCreatedAt;
+            return {
+              storyId: g._id || storyData.storyId || "dm-story",
+              mediaId: m._id || m.mediaId || g._id || "dm-slide",
+              url: m.url || m.mediaUrl || storyData.previewUrl,
+              type: (m.type || m.mediaType || "image") as "image" | "video",
+              duration: m.duration || 5,
+              createdAt: slideCreated,
+              expiresAt:
+                m.expiresAt ||
+                g.expiresAt ||
+                new Date(
+                  new Date(slideCreated).getTime() + 24 * 60 * 60 * 1000,
+                ).toISOString(),
+              privacy: m.privacy || g.privacy || "public",
+            };
+          }),
+        };
+      });
+
+      const targetGroupIdx = normalizedGroups.findIndex(
+        (g) => String(g.user?._id) === String(storyData.ownerId),
+      );
+
+      if (targetGroupIdx !== -1) {
+        const targetSlides = normalizedGroups[targetGroupIdx].slides || [];
+
+        const targetSlideIdx = targetSlides.findIndex(
+          (slide) => String(slide.mediaId) === String(storyData.mediaId),
+        );
+
+        if (targetSlideIdx === -1) {
+          console.error("Original story slide is no longer available.");
+          return;
+        }
+
+        setStoryViewerState({
+          groups: normalizedGroups,
+          initialGroupIndex: targetGroupIdx,
+          initialSlideIndex: targetSlideIdx,
+        });
+
+        return;
+      }
+
+      console.error("Story owner or active story not found.");
+    } catch (err) {
+      console.error("Failed to fetch active stories, using fallback:", err);
+    }
+
+    // Fallback: open StoryViewer with the single reacted slide from the DM
+    setStoryViewerState({
+      groups: [
+        {
+          user: {
+            _id: storyData.ownerId,
+            username: storyData.ownerUsername,
+            profilePic: storyData.ownerAvatar || "/default-avatar.png",
+          },
+          slides: [
+            {
+              storyId: storyData.storyId || "dm-story",
+              mediaId: storyData.mediaId || storyData.storyId || "dm-slide",
+              url: storyData.previewUrl,
+              type: /\.(mp4|webm|mov)(\?|$)/i.test(storyData.previewUrl)
+                ? "video"
+                : "image",
+              duration: 5,
+              createdAt: defaultCreatedAt,
+              expiresAt: defaultExpiresAt,
+              privacy: "public",
+            },
+          ],
+        },
+      ],
+      initialGroupIndex: 0,
+      initialSlideIndex: 0,
+    });
+  };
 
   useEffect(() => {
     const handleTyping = ({ conversationId }: any) => {
@@ -359,13 +593,28 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
     if (!text || rewriting) return;
 
     try {
-      await axiosInstance.post(`/conversation/${conv._id}/message`, { text });
+      const res = await axiosInstance.post(
+        `/conversation/${conv._id}/message`,
+        { text },
+      );
+
+      const newMessage = res.data.message;
+
+      // Add the message immediately without duplicates
+      setMessages((prev: any[]) => {
+        const alreadyExists = prev.some(
+          (m) => String(m._id) === String(newMessage._id),
+        );
+
+        if (alreadyExists) return prev;
+
+        return [...prev, newMessage];
+      });
 
       setInput("");
 
       socket.emit("stop-typing", {
         conversationId: conv._id,
-        userId: user._id,
       });
     } catch (error) {
       console.error("Message sending error:", error);
@@ -489,7 +738,9 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
                 key={msg._id}
                 msg={msg}
                 userId={user._id}
+                currentUser={user}
                 participant={participant}
+                onOpenStory={handleOpenStory}
               />
             ))}
           </div>
@@ -594,9 +845,7 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
             }}
             onKeyDown={handleKeyDown}
             disabled={rewriting}
-            placeholder={
-              rewriting ? t("aiRewriting") : t("messagePlaceholder")
-            }
+            placeholder={rewriting ? t("aiRewriting") : t("messagePlaceholder")}
             className="flex-1 min-w-0 bg-transparent text-sm text-ig-text placeholder:text-ig-muted outline-none"
           />
 
@@ -639,6 +888,15 @@ function ChatPanel({ conv, messages, user, setMessages, onBack }: any) {
           </>
         )}
       </div>
+      {storyViewerState && (
+        <StoryViewer
+          groups={storyViewerState.groups}
+          initialGroupIndex={storyViewerState.initialGroupIndex}
+          initialSlideIndex={storyViewerState.initialSlideIndex}
+          socket={socket}
+          onClose={() => setStoryViewerState(null)}
+        />
+      )}
     </div>
   );
 }
@@ -649,15 +907,82 @@ function MessageBubble({
   msg,
   participant,
   userId,
+  currentUser,
+  onOpenStory,
 }: {
   msg: DMessage;
   participant: any;
   userId: string;
+  currentUser: any;
+  onOpenStory?: (storyData: {
+    storyId?: string;
+    mediaId?: string;
+    ownerId: string;
+    ownerUsername: string;
+    ownerAvatar?: string;
+    previewUrl: string;
+    createdAt?: string;
+  }) => void;
 }) {
-  const senderId = msg.sender?._id || msg.sender || msg.senderId;
+  const t = useTranslations("Common");
+  const senderId =
+    typeof msg.sender === "object" && msg.sender !== null
+      ? msg.sender._id
+      : msg.sender || msg.senderId;
   const isMe = String(senderId) === String(userId);
   const [reaction, setReaction] = useState(msg.reactionEmoji ?? "");
   const emojis = ["❤️", "😂", "😮", "😢", "😡", "👍"];
+
+  const trimmedText = (msg.text || "").trim();
+  const storyEmoji =
+    msg.storyReaction?.reaction ||
+    (/^(\p{Emoji_Presentation}|\p{Extended_Pictographic}){1,3}$/u.test(
+      trimmedText,
+    )
+      ? trimmedText
+      : "");
+
+  const hasStoryPreview = Boolean(msg.storyReaction?.previewUrl);
+  const isEmojiOnlyReaction =
+    hasStoryPreview &&
+    Boolean(storyEmoji) &&
+    (trimmedText === "" || trimmedText === storyEmoji);
+
+  // The story belongs to the OTHER person if I reacted, or to ME if they reacted
+  const storyOwner = isMe ? participant : currentUser;
+
+  const storyActionLabel = isEmojiOnlyReaction
+    ? isMe
+      ? t("reactedToTheirStory")
+      : t("reactedToYourStory")
+    : isMe
+      ? t("repliedToTheirStory")
+      : t("repliedToYourStory");
+
+  const handleStoryClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+
+    if (!onOpenStory || !msg.storyReaction?.previewUrl) return;
+
+    const storyId = msg.storyReaction.story;
+    const mediaId = msg.storyReaction.media;
+
+    if (!storyId || !mediaId) {
+      console.error("Story ID or media ID is missing:", msg.storyReaction);
+      return;
+    }
+
+    onOpenStory({
+      storyId: String(storyId),
+      mediaId: String(mediaId),
+      ownerId: storyOwner?._id,
+      ownerUsername: storyOwner?.username,
+      ownerAvatar: storyOwner?.profilePicture,
+      previewUrl: msg.storyReaction.previewUrl,
+      createdAt: msg.createdAt || msg.sentAt,
+    });
+  };
+
   return (
     <div
       className={`flex items-end gap-2 group ${isMe ? "flex-row-reverse" : ""}`}
@@ -670,35 +995,84 @@ function MessageBubble({
         />
       )}
 
-      <div className="relative max-w-[70%]">
-        <div
-          className={`px-4 py-2.5 rounded-3xl text-sm leading-snug cursor-pointer ${
-            isMe
-              ? "bg-[#0095f6] text-white rounded-br-md"
-              : "bg-ig-hover text-ig-text rounded-bl-md"
+      <div
+        className={`relative max-w-[70%] flex flex-col ${isMe ? "items-end" : "items-start"
           }`}
-          onDoubleClick={() => {
-            setReaction("❤️");
-          }}
-        >
-          {msg.text}
-        </div>
+      >
+        {/* Instagram-style Story Reaction / Reply Card */}
+        {hasStoryPreview && (
+          <div
+            className={`flex flex-col mb-1.5 ${isMe ? "items-end" : "items-start"
+              }`}
+          >
+            <span className="text-[11px] text-ig-muted mb-1.5 px-1">
+              {storyActionLabel}
+            </span>
 
-        {/* Reaction */}
+            <div
+              className={`flex items-stretch gap-2.5 ${isMe ? "flex-row-reverse" : "flex-row"
+                }`}
+            >
+              <div className="w-[2px] rounded-full bg-ig-border shrink-0 my-1" />
+
+              <button
+                type="button"
+                onClick={handleStoryClick}
+                className="relative group/story text-left focus:outline-none cursor-pointer"
+                title={t("viewStory")}
+              >
+                <div className="w-[108px] h-[172px] rounded-2xl overflow-hidden bg-black/90 border border-ig-border shadow-sm transition-transform duration-150 group-hover/story:scale-[1.02] group-active/story:scale-[0.98]">
+                  <img
+                    src={msg.storyReaction!.previewUrl}
+                    alt={t("storyPreview")}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                {isEmojiOnlyReaction && (
+                  <span
+                    className="absolute -bottom-2 -right-2 text-[28px] leading-none drop-shadow-md pointer-events-none"
+                    aria-label={t("storyReaction")}
+                  >
+                    {storyEmoji}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Standard Chat Bubble (normal messages or text replies to a story) */}
+        {(!hasStoryPreview ||
+          (!isEmojiOnlyReaction && trimmedText.length > 0)) && (
+            <div
+              className={`px-4 py-2.5 rounded-3xl text-sm leading-snug cursor-pointer ${isMe
+                  ? "bg-[#0095f6] text-white rounded-br-md"
+                  : "bg-ig-hover text-ig-text rounded-bl-md"
+                }`}
+              onDoubleClick={() => {
+                setReaction("❤️");
+              }}
+            >
+              {msg.text}
+            </div>
+          )}
+
+        {/* Message Reaction Badge */}
         {reaction && (
           <button
             onClick={() => setReaction("")}
-            className={`absolute -bottom-3 text-sm ${isMe ? "left-2" : "right-2"}`}
+            className={`mt-0.5 -translate-y-1.5 bg-ig-surface border border-ig-border rounded-full px-1.5 py-0.5 text-xs shadow-sm ${isMe ? "self-end mr-1" : "self-start ml-1"
+              }`}
           >
             {reaction}
           </button>
         )}
 
-        {/* Hover reaction picker */}
+        {/* Hover Reaction Picker */}
         <div
-          className={`absolute top-1/2 -translate-y-1/2 hidden group-hover:flex items-center gap-1 bg-ig-surface rounded-full shadow-md border border-ig-border px-2 py-1 z-10 ${
-            isMe ? "right-full mr-2" : "left-full ml-2"
-          }`}
+          className={`absolute top-1/2 -translate-y-1/2 hidden group-hover:flex items-center gap-1 bg-ig-surface rounded-full shadow-md border border-ig-border px-2 py-1 z-10 ${isMe ? "right-full mr-2" : "left-full ml-2"
+            }`}
         >
           {emojis.map((e) => (
             <button
@@ -715,7 +1089,7 @@ function MessageBubble({
       {/* Read receipt */}
       {isMe && (
         <span className="text-[10px] text-ig-muted mb-1 self-end">
-          {msg.isSeen ? (
+          {msg.seen ? (
             <CheckCheck size={13} className="text-[#0095f6]" />
           ) : (
             <Check size={13} className="text-ig-muted" />
@@ -756,9 +1130,9 @@ function ConversationItem({
 
   const time = conversation.lastMessageAt
     ? new Date(conversation.lastMessageAt).toLocaleTimeString(locale, {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+      hour: "2-digit",
+      minute: "2-digit",
+    })
     : "";
 
   if (!participant) return null;
@@ -767,9 +1141,8 @@ function ConversationItem({
     <button
       type="button"
       onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-ig-hover transition-colors text-left ${
-        active ? "bg-ig-hover" : ""
-      }`}
+      className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-ig-hover transition-colors text-left ${active ? "bg-ig-hover" : ""
+        }`}
     >
       {/* Profile picture */}
       <img

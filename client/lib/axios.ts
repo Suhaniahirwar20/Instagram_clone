@@ -33,7 +33,9 @@ const logoutAndRedirect = () => {
     window.location.pathname !== "/login" &&
     window.location.pathname !== "/signup"
   ) {
-    window.location.assign("/login");
+    window.location.assign(
+      window.location.pathname.startsWith("/admin") ? "/admin/login" : "/login",
+    );
   }
 };
 

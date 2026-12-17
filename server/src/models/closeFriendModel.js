@@ -22,10 +22,7 @@ const closeFriendSchema = new mongoose.Schema(
 );
 
 // Prevent adding the same person more than once
-closeFriendSchema.index(
-  { user: 1, closeFriend: 1 },
-  { unique: true },
-);
+closeFriendSchema.index({ user: 1, closeFriend: 1 }, { unique: true });
 
 // Quickly retrieve a user's Close Friends list
 closeFriendSchema.index({ user: 1, createdAt: -1 });

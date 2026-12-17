@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 
@@ -13,8 +12,6 @@ import AuthProvider from "@/providers/AuthProvider";
 import AuthGuard from "@/lib/AuthGuard";
 import { Toaster } from "@/components/ui/toast";
 import SocketProvider from "@/lib/SocketProvider";
-
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "InstAI - Share moments with the world",
@@ -37,7 +34,7 @@ export default async function RootLayout({
         />
       </head>
 
-      <body className={inter.className}>
+      <body className="font-sans">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <AuthProvider>
             <LanguageProvider>

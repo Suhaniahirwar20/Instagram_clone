@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const storyInteractionSchema = new mongoose.Schema(
   {
+    // Parent story
     story: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Story",
@@ -9,6 +10,13 @@ const storyInteractionSchema = new mongoose.Schema(
       index: true,
     },
 
+    // Individual media slide ID (story.media[i]._id)
+    media: {
+      type: mongoose.Schema.Types.ObjectId,
+      required: true,
+    },
+
+    // User who reacted or replied
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -40,11 +48,26 @@ const storyInteractionSchema = new mongoose.Schema(
   },
 );
 
-// Efficiently retrieve story interactions
-storyInteractionSchema.index({ story: 1, createdAt: -1 });
+// Retrieve interactions for an individual slide
+storyInteractionSchema.index({
+  story: 1,
+  media: 1,
+  createdAt: -1,
+});
 
 // Retrieve interactions made by a particular user
-storyInteractionSchema.index({ user: 1, createdAt: -1 });
+storyInteractionSchema.index({
+  user: 1,
+  createdAt: -1,
+});
+
+// Retrieve reactions and replies separately for a slide
+storyInteractionSchema.index({
+  story: 1,
+  media: 1,
+  type: 1,
+  createdAt: -1,
+});
 
 const StoryInteraction = mongoose.model(
   "StoryInteraction",

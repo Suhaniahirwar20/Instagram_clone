@@ -1,6 +1,11 @@
 import User from "../models/userModel.js";
 import Post from "../models/postModel.js";
 import Like from "../models/likeModel.js";
+import {
+  ensureUserSubscription,
+  reconcileSubscriptionValidity,
+  serializeSubscription,
+} from "../services/subscriptionService.js";
 
 export const updateProfile = async (req, res) => {
   try {
@@ -174,10 +179,14 @@ export const getProfileByUsername = async (req, res) => {
       likes: likesMap[post._id.toString()] || [],
     }));
 
+    let subscription = await ensureUserSubscription(user._id);
+    subscription = await reconcileSubscriptionValidity(subscription);
+
     res.status(200).json({
       success: true,
       user,
       posts: postsWithLikes,
+      subscription: serializeSubscription(subscription),
     });
   } catch (error) {
     console.log(error);

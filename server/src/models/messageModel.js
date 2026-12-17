@@ -21,13 +21,19 @@ const messageSchema = new mongoose.Schema(
       default: "",
     },
 
-    media:{
-      url:{
-            type:String,
-            default:"",
+    media: {
+      url: {
+        type: String,
+        default: "",
       },
-      publicId:{type:String,default:""},
-      type:{type:String,enum:["image","video"]},
+      publicId: { type: String, default: "" },
+      type: { type: String, enum: ["image", "video"] },
+    },
+    storyReaction: {
+      story: { type: mongoose.Schema.Types.ObjectId, ref: "Story" },
+      media: { type: mongoose.Schema.Types.ObjectId },
+      previewUrl: { type: String, default: "" },
+      reaction: { type: String, default: "" },
     },
     isSeen: {
       type: Boolean,
@@ -42,6 +48,12 @@ const messageSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    deletedFor: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
   },
   {
     timestamps: true,

@@ -1,34 +1,73 @@
 import mongoose from "mongoose";
 
-// Media stored in a single story
-const storyMediaSchema = new mongoose.Schema(
-  {
-    url: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-
-    publicId: {
-      type: String,
-      required: true,
-    },
-
-    type: {
-      type: String,
-      enum: ["image", "video"],
-      required: true,
-    },
-
-    width: Number,
-    height: Number,
-    duration: Number,
+// ========================================
+// INDIVIDUAL STORY MEDIA SLIDE
+// ========================================
+const storyMediaSchema = new mongoose.Schema({
+  // Mongoose automatically generates an _id for each slide.
+  // This _id will be used as mediaId for per-slide analytics.
+  url: {
+    type: String,
+    required: true,
+    trim: true,
   },
-  {
-    _id: false,
-  },
-);
 
+  publicId: {
+    type: String,
+    required: true,
+  },
+
+  type: {
+    type: String,
+    enum: ["image", "video"],
+    required: true,
+  },
+
+  width: {
+    type: Number,
+  },
+
+  height: {
+    type: Number,
+  },
+
+  duration: {
+    type: Number,
+    default: 5,
+  },
+
+  // Individual analytics for this media slide
+  stats: {
+    totalViews: {
+      type: Number,
+      default: 0,
+    },
+
+    uniqueViewers: {
+      type: Number,
+      default: 0,
+    },
+
+    completedCount: {
+      type: Number,
+      default: 0,
+    },
+
+    reactionsCount: {
+      type: Number,
+      default: 0,
+    },
+
+    repliesCount: {
+      type: Number,
+      default: 0,
+    },
+  },
+});
+
+// ========================================
+// STORY
+// ========================================
 const storySchema = new mongoose.Schema(
   {
     user: {
@@ -79,11 +118,22 @@ const storySchema = new mongoose.Schema(
   },
 );
 
+// ========================================
+// INDEXES
+// ========================================
+
 // Retrieve a user's stories efficiently
-storySchema.index({ user: 1, createdAt: -1 });
+storySchema.index({
+  user: 1,
+  createdAt: -1,
+});
 
 // Find active and expired stories efficiently
-storySchema.index({ expiresAt: 1, isArchived: 1, isDeleted: 1 });
+storySchema.index({
+  expiresAt: 1,
+  isArchived: 1,
+  isDeleted: 1,
+});
 
 const Story = mongoose.model("Story", storySchema);
 

@@ -51,10 +51,17 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     const nextLanguage =
       user && isSupportedLanguage(user.language) ? user.language : "en";
 
+    const currentCookie = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith("NEXT_LOCALE="))
+      ?.split("=")[1];
+
     setLanguage(nextLanguage);
     syncLanguageCookie(nextLanguage);
 
-    router.refresh();
+    if (currentCookie !== nextLanguage) {
+      router.refresh();
+    }
   }, [user?.language, isInitialized, syncLanguageCookie, router]);
 
   // Apply language only after successful backend OTP verification.

@@ -4,7 +4,8 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
-    "start": "nodemon src/server.js"
+    "start": "nodemon src/server.js",
+    "seed:admin": "node src/scripts/seedAdmin.js"
   },
   "author": "",
   "license": "ISC",
@@ -28,6 +29,7 @@
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.1",
     "nodemon": "^3.1.14",
+    "razorpay": "^2.9.8",
     "socket.io": "^4.8.4",
     "twilio": "^6.4.0",
     "ua-parser-js": "^2.0.10"

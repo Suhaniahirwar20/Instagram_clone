@@ -18,6 +18,12 @@ const userSchema = new mongoose.Schema(
       unique: true,
       index: true,
     },
+    role: {
+      type: String,
+      enum: ["USER", "ADMIN"],
+      default: "USER",
+      index: true,
+    },
     password: {
       type: String,
       required: true,
@@ -61,6 +67,13 @@ const userSchema = new mongoose.Schema(
     followingCount: { type: Number, default: 0 },
     PostCount: { type: Number, default: 0 },
     isVerified: { type: Boolean, default: false },
+    isSuspended: { type: Boolean, default: false, index: true },
+    suspendedAt: { type: Date, default: null },
+    subscription: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Subscription",
+      default: null,
+    },
     refreshToken: {
       type: String,
       default: "",

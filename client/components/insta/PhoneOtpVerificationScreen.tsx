@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, X, Smartphone } from "lucide-react";
+import { useTranslations } from "next-intl";
 import axiosInstance from "@/lib/axios";
 import useAuthStore from "@/store/authStore";
 import { toast } from "../ui/toast";
@@ -19,6 +20,7 @@ const PhoneOtpVerificationScreen = ({
   onClose,
   onVerified,
 }: PhoneOtpVerificationScreenProps) => {
+  const t = useTranslations("Common");
   const setUser = useAuthStore((state: any) => state.setUser);
 
   const [otpDigits, setOtpDigits] = useState<string[]>(Array(6).fill(""));
@@ -103,7 +105,7 @@ const PhoneOtpVerificationScreen = ({
       setError("");
 
       const res = await axiosInstance.post("/contact/verify-phone-otp", {
-            phoneNumber,
+        phoneNumber,
         otp: otpCode,
       });
 
@@ -113,15 +115,12 @@ const PhoneOtpVerificationScreen = ({
 
       toast.add({
         type: "success",
-        title: "Mobile number verified and saved",
+        title: t("mobileVerifiedAndSaved"),
       });
 
       onVerified(res.data?.user);
     } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-          "The code you entered is invalid or has expired.",
-      );
+      setError(err.response?.data?.message || t("invalidOrExpiredCode"));
     } finally {
       setVerifying(false);
     }
@@ -134,7 +133,7 @@ const PhoneOtpVerificationScreen = ({
       setResending(true);
       setError("");
 
-      const res = await axiosInstance.post("/contact/request-phone-otp", {
+      await axiosInstance.post("/contact/request-phone-otp", {
         phoneNumber,
       });
 
@@ -144,10 +143,10 @@ const PhoneOtpVerificationScreen = ({
 
       toast.add({
         type: "success",
-        title: "New verification code sent",
+        title: t("newVerificationCodeSent"),
       });
     } catch (err: any) {
-      setError(err.response?.data?.message || "Failed to resend SMS code.");
+      setError(err.response?.data?.message || t("failedToResendSmsCode"));
     } finally {
       setResending(false);
     }
@@ -167,7 +166,7 @@ const PhoneOtpVerificationScreen = ({
           <button
             type="button"
             onClick={onBack}
-            aria-label="Back"
+            aria-label={t("back")}
             className="-ml-2 rounded-full p-2 text-gray-900 transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-800"
           >
             <ChevronLeft size={22} strokeWidth={2} />
@@ -176,7 +175,7 @@ const PhoneOtpVerificationScreen = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("close")}
             className="-mr-2 rounded-full p-2 text-gray-900 transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-800"
           >
             <X size={22} strokeWidth={2} />
@@ -190,15 +189,18 @@ const PhoneOtpVerificationScreen = ({
           </div>
 
           <h3 className="text-[22px] font-bold tracking-tight text-gray-900 dark:text-white">
-            Enter confirmation code
+            {t("enterConfirmationCode")}
           </h3>
 
           <p className="mt-1.5 text-[14px] leading-relaxed text-gray-600 dark:text-neutral-400">
-            Enter the 6-digit code we sent via SMS to{" "}
-            <span className="font-semibold text-gray-900 dark:text-white">
-              {phoneNumber}
-            </span>
-            . It may take up to a minute to arrive.
+            {t.rich("enterConfirmationCodeDesc", {
+              phoneNumber,
+              span: (chunks) => (
+                <span className="font-semibold text-gray-900 dark:text-white">
+                  {chunks}
+                </span>
+              ),
+            })}
           </p>
 
           {/* 6-Digit OTP Input Boxes */}
@@ -230,7 +232,7 @@ const PhoneOtpVerificationScreen = ({
           {/* Resend Code Row */}
           <div className="mt-5 flex items-center justify-between text-[13px]">
             <span className="text-gray-600 dark:text-neutral-400">
-              Didn&apos;t get a code?
+              {t("didntGetACode")}
             </span>
 
             <button
@@ -240,10 +242,10 @@ const PhoneOtpVerificationScreen = ({
               className="font-semibold text-[#0064E0] hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-[#4599FF]"
             >
               {resending
-                ? "Sending..."
+                ? t("sendingCode")
                 : resendSeconds > 0
-                  ? `Resend in ${resendSeconds}s`
-                  : "Resend SMS"}
+                  ? t("resendInSeconds", { seconds: resendSeconds })
+                  : t("resendSms")}
             </button>
           </div>
 
@@ -253,7 +255,7 @@ const PhoneOtpVerificationScreen = ({
             disabled={otpCode.length !== 6 || verifying}
             className="mt-6 w-full rounded-full bg-[#0064E0] py-3 text-sm font-semibold text-white transition hover:bg-[#0054BD] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            {verifying ? "Verifying..." : "Confirm"}
+            {verifying ? t("verifying") : t("confirm")}
           </button>
         </form>
       </div>

@@ -46,7 +46,10 @@ const postSchema = new mongoose.Schema(
       maxlength: 2200,
       default: "",
     },
-
+    hashtags: {
+    type: [String],
+    default: [],
+  },
     location: {
       type: String,
       default: "",

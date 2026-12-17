@@ -4,6 +4,7 @@ import axiosInstance from "@/lib/axios";
 import { formatTimeAgo } from "@/lib/mock-data";
 import useAuthStore from "@/store/authStore";
 import { useLocale, useTranslations } from "next-intl";
+import useStoryStore from "@/store/storyStore";
 
 import {
   Bookmark,
@@ -12,6 +13,7 @@ import {
   MoreHorizontal,
   Send,
   Smile,
+  UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +21,14 @@ import { useEffect, useRef, useState } from "react";
 const Postcard = ({ post }: any) => {
   const t = useTranslations("Common");
   const locale = useLocale();
+
   const user = useAuthStore((state) => state.user);
+  const hasActiveStory = useStoryStore((s) => s.hasActiveStory(post.user?._id));
+
+  const hasUnviewedStory = useStoryStore((s) =>
+    s.hasUnviewedStory(post.user?._id),
+  );
+
   const [liked, setLiked] = useState(
     post.likes.some((like: any) => like.user?._id === user?._id),
   );
@@ -100,16 +109,31 @@ const Postcard = ({ post }: any) => {
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3">
         <Link
-          href={`/profile/${post.user.username}`}
+          href={`/profile/${post.user?.username || "user"}`}
           className="flex items-center gap-3"
         >
-          <div className="w-8 h-8 rounded-full overflow-hidden story-gradient p-[2px]">
-            <div className="w-full h-full rounded-full bg-ig-surface p-[1px]">
-              <img
-                src={post.user.profilePicture}
-                alt={post.user.username}
-                className="w-full h-full rounded-full object-cover"
-              />
+          <div
+            className={`w-8 h-8 rounded-full overflow-hidden p-[2px] ${
+              hasActiveStory
+                ? hasUnviewedStory
+                  ? "story-gradient"
+                  : "bg-[#c7c7c7]"
+                : ""
+            }`}
+          >
+            {" "}
+            <div className="w-full h-full rounded-full bg-ig-surface p-[1px] overflow-hidden">
+              {post.user.profilePicture ? (
+                <img
+                  src={post.user.profilePicture}
+                  alt={post.user.username}
+                  className="w-full h-full rounded-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full rounded-full bg-ig-hover flex items-center justify-center">
+                  <UserRound size={16} className="text-ig-muted" />
+                </div>
+              )}
             </div>
           </div>
 
@@ -148,12 +172,14 @@ const Postcard = ({ post }: any) => {
         className="relative bg-black cursor-pointer select-none"
         onClick={handleDoubleTap}
       >
+       {post.media?.[0]?.url && (
         <img
           src={post.media[0].url}
           alt={t("postImage")}
           className="w-full object-cover max-h-[600px]"
           draggable={false}
         />
+      )}
         {/* Double-tap heart */}
         <div
           className={`absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-300 ${
@@ -268,12 +294,16 @@ const Postcard = ({ post }: any) => {
 
       {/* Comment input */}
       <div className="border-t border-ig-border px-4 py-3 flex items-center gap-3">
-        <div className="w-7 h-7 rounded-full overflow-hidden shrink-0">
-          <img
-            src={user?.profilePicture}
-            alt={t("user")}
-            className="w-full h-full object-cover"
-          />
+        <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 bg-ig-hover flex items-center justify-center">
+          {user?.profilePicture ? (
+            <img
+              src={user.profilePicture}
+              alt={t("user")}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <UserRound size={16} className="text-ig-muted" />
+          )}
         </div>
         <form
           onSubmit={handleComment}

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import axiosInstance from "@/lib/axios";
+import useSubscriptionStore from "@/store/subscriptionStore";
 
 const useAuthStore = create((set) => ({
   user: null,
@@ -21,6 +22,10 @@ const useAuthStore = create((set) => ({
 
     document.documentElement.lang = language;
 
+    if (user?.subscription) {
+      useSubscriptionStore.getState().setSubscription(user.subscription);
+    }
+
     set({
       user,
       token,
@@ -31,6 +36,7 @@ const useAuthStore = create((set) => ({
   logout: () => {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("user");
+    useSubscriptionStore.getState().reset();
 
     set({
       user: null,
@@ -68,6 +74,10 @@ const useAuthStore = create((set) => ({
 
       // Synchronize Zustand and localStorage
       localStorage.setItem("user", JSON.stringify(freshUser));
+
+      if (freshUser?.subscription) {
+        useSubscriptionStore.getState().setSubscription(freshUser.subscription);
+      }
 
       set({
         user: freshUser,

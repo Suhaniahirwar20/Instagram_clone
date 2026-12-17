@@ -20,11 +20,12 @@ export default function AuthGuard({
   );
 
   const isPublicRoute = publicRoutes.includes(pathname);
+  const isAdminRoute = pathname.startsWith("/admin");
 
   useEffect(() => {
     if (!isInitialized) return;
 
-    if (!user && !isPublicRoute) {
+    if (!user && !isPublicRoute && !isAdminRoute) {
       router.replace("/login");
     } else if (user && isPublicRoute) {
       router.replace("/");
@@ -32,12 +33,12 @@ export default function AuthGuard({
   }, [user, isInitialized, isPublicRoute, router]);
 
   // Wait until authentication initialization finishes
-  if (!isInitialized) {
+  if (!isInitialized && !isAdminRoute) {
     return <div>Checking authentication...</div>;
   }
 
   // Don't display pages while redirecting
-  if (!user && !isPublicRoute) {
+  if (!user && !isPublicRoute && !isAdminRoute) {
     return null;
   }
 

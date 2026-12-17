@@ -35,7 +35,7 @@ export default function Home() {
       <Sidebar />
       <div className="md:pl-[72px] xl:pl-[244px] pt-[44px] md:pt-0 pb-[56px] md:pb-0">
         <div className="max-w-[935px] mx-auto flex gap-8 justify-center">
-          <main className="w-full md:max-w-[470px]">
+          <main className="w-full md:max-w-[600px]">
             <Stories />
             {loading ? (
               <div className="flex justify-center py-20">

@@ -46,33 +46,60 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --color-ig-bg: var(--ig-bg);
+--color-ig-surface: var(--ig-surface);
+--color-ig-text: var(--ig-text);
+--color-ig-text-inverse: var(--ig-text-inverse);
+--color-ig-muted: var(--ig-muted);
+--color-ig-border: var(--ig-border);
+--color-ig-hover: var(--ig-hover);
+--color-ig-input: var(--ig-input);
+--color-ig-blue: var(--ig-blue);
 }
 
+
 :root {
+  /* Base theme */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
+
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
+
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
+
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
+
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
+
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
+
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
+
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+
   --radius: 0.625rem;
+
+  /* Instagram palette - Light */
+  --ig-bg: #ffffff;
+  --ig-surface: #ffffff;
+  --ig-text: #262626;
+  --ig-text-inverse: #ffffff;
+  --ig-muted: #737373;
+  --ig-border: #dbdbdb;
+  --ig-hover: #f5f5f5;
+  --ig-input: #f0f0f0;
+  --ig-blue: #1877f2;
+
+  /* Sidebar */
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -84,29 +111,45 @@
 }
 
 .dark {
+  /* Base theme */
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
+
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
+
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
+
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
+
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
+
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
+
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
+
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+
+  /* Instagram palette - Dark */
+  --ig-bg: #000000;
+  --ig-surface: #121212;
+  --ig-text: #f5f5f5;
+  --ig-text-inverse: #121212;
+  --ig-muted: #a8a8a8;
+  --ig-border: #262626;
+  --ig-hover: #1f1f1f;
+  --ig-input: #262626;
+  --ig-blue: #60a5fa;
+
+  /* Sidebar */
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -118,73 +161,6 @@
 }
 
 @layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-border: 0 0% 89.8%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --radius: 0.5rem;
-
-    /* Instagram palette */
-    --ig-bg: 0 0% 100%;
-    --ig-surface: 0 0% 100%;
-    --ig-text: 0 0% 15%;
-    --ig-text-inverse: 0 0% 100%;
-    --ig-muted: 0 0% 45%;
-    --ig-border: 0 0% 87%;
-    --ig-hover: 0 0% 95%;
-    --ig-input: 0 0% 94%;
-    --ig-blue: 217 89% 35%;
-  }
-
-  .dark {
-    --background: 0 0% 7%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 7%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 7%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 15%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 64%;
-    --accent: 0 0% 15%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 50%;
-    --destructive-border: 0 0% 20%;
-    --border: 0 0% 20%;
-    --input: 0 0% 20%;
-    --ring: 0 0% 85%;
-
-    /* Instagram palette - dark */
-    --ig-bg: 0 0% 0%;
-    --ig-surface: 0 0% 7%;
-    --ig-text: 0 0% 98%;
-    --ig-text-inverse: 0 0% 7%;
-    --ig-muted: 0 0% 56%;
-    --ig-border: 0 0% 15%;
-    --ig-hover: 0 0% 12%;
-    --ig-input: 0 0% 16%;
-    --ig-blue: 210 100% 78%;
-  }
-
   * {
     @apply border-border;
     box-sizing: border-box;

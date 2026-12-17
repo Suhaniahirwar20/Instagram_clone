@@ -1,79 +1,197 @@
+import mongoose from "mongoose";
+import User from "../models/userModel.js";
 import Conversation from "../models/conversationModel.js";
 import Message from "../models/messageModel.js";
-import {io} from "../socket.js";
+import { io } from "../socket.js";
 
+// ========================================
+// CREATE CONVERSATION
+// ========================================
 export const createConversation = async (req, res) => {
   try {
     const { receiverId } = req.body;
+    const currentUserId = req.user._id.toString();
+
+    // Validate receiverId
     if (!Array.isArray(receiverId) || receiverId.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "Receiver ids are required",
+        message: "Receiver IDs are required",
       });
     }
-    const currentUserId = req.user._id.toString();
-    const receierIds = [
-      ...new Set(receiverId.filter((id) => id.toString() !== currentUserId)),
-    ];
-    if (!receierIds.length) {
+
+    // Validate ObjectId format
+    const invalidIds = receiverId.filter(
+      (id) => typeof id !== "string" || !/^[0-9a-fA-F]{24}$/.test(id),
+    );
+
+    if (invalidIds.length > 0) {
       return res.status(400).json({
         success: false,
-        message: "Invalid Receiver",
+        message: "One or more receiver IDs are invalid",
       });
     }
-    const exisitingconversation = await Conversation.find({
+
+    // Remove duplicates and the current user's ID
+    const receiverIds = [
+      ...new Set(receiverId.filter((id) => id !== currentUserId)),
+    ];
+
+    if (receiverIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid receiver IDs are required",
+      });
+    }
+
+    // Check whether all receiver users exist
+    const existingUsers = await User.find({
+      _id: { $in: receiverIds },
+    }).select("_id");
+
+    if (existingUsers.length !== receiverIds.length) {
+      return res.status(404).json({
+        success: false,
+        message: "One or more receiver users do not exist",
+      });
+    }
+
+    // Find existing one-to-one conversations
+    const existingConversations = await Conversation.find({
       isGroup: false,
       participants: currentUserId,
-      $or: receierIds.map((id) => ({
+      $or: receiverIds.map((id) => ({
         participants: id,
       })),
     })
       .populate("participants", "username fullName profilePicture isVerified")
-      .populate("lastMessage");
-    const existingReceiversids = new Set();
-    exisitingconversation.forEach((conv) => {
-      const otherUser = conv.participants.find(
-        (user) => user._id.toString() !== currentUserId,
+      .populate({
+        path: "lastMessage",
+        populate: {
+          path: "sender",
+          select: "username fullName profilePicture",
+        },
+      });
+
+    const existingReceiverIds = new Set();
+
+    existingConversations.forEach((conversation) => {
+      const otherUser = conversation.participants.find(
+        (participant) => participant._id.toString() !== currentUserId,
       );
+
       if (otherUser) {
-        existingReceiversids.add(otherUser._id.toString());
+        existingReceiverIds.add(otherUser._id.toString());
       }
     });
-    const conversationstocreate = receierIds
-      .filter((id) => !existingReceiversids.has(id))
-      .map((id) => ({ participants: [currentUserId, id] }));
+
+    // Create missing conversations
+    const conversationsToCreate = receiverIds
+      .filter((id) => !existingReceiverIds.has(id))
+      .map((id) => ({
+        participants: [currentUserId, id],
+        isGroup: false,
+      }));
+
     let newConversations = [];
-    if (conversationstocreate.length) {
-      const created = await Conversation.insertMany(conversationstocreate);
+
+    if (conversationsToCreate.length) {
+      const created = await Conversation.insertMany(conversationsToCreate);
+
       newConversations = await Conversation.find({
         _id: {
-          $in: created.map((c) => c._id),
+          $in: created.map((conversation) => conversation._id),
         },
-      })
-        .populate("participants", "username fullName profilePicture isVerified")
-        .populate("lastMessage");
+      }).populate(
+        "participants",
+        "username fullName profilePicture isVerified",
+      );
     }
+
     return res.status(200).json({
       success: true,
-      conversations: [...exisitingconversation, ...newConversations],
+      conversations: [...existingConversations, ...newConversations],
     });
   } catch (error) {
-    console.log(error);
+    console.error("Create conversation error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
   }
 };
 
+// ========================================
+// GET ALL USER CONVERSATIONS
+// ========================================
+export const getConversations = async (req, res) => {
+  try {
+    const currentUserId = req.user._id;
+
+    const conversations = await Conversation.find({
+      participants: currentUserId,
+    })
+      .populate("participants", "username fullName profilePicture isVerified")
+      .populate({
+        path: "lastMessage",
+        populate: {
+          path: "sender",
+          select: "username fullName profilePicture",
+        },
+      })
+      .sort({ lastMessageAt: -1 });
+
+    // Hide conversations where the latest message was deleted for this user.
+    // The conversation itself remains visible.
+    const result = await Promise.all(
+      conversations.map(async (conversation) => {
+        const item = conversation.toObject();
+
+        if (
+          item.lastMessage?.deletedFor?.some(
+            (id) => id.toString() === currentUserId.toString(),
+          )
+        ) {
+          const previousMessage = await Message.findOne({
+            conversation: conversation._id,
+            deletedFor: { $ne: currentUserId },
+          })
+            .populate("sender", "username fullName profilePicture isVerified")
+            .sort({ createdAt: -1 });
+
+          item.lastMessage = previousMessage;
+        }
+
+        return item;
+      }),
+    );
+
+    return res.status(200).json({
+      success: true,
+      conversations: result,
+    });
+  } catch (error) {
+    console.error("Get conversations error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// ========================================
+// GET CONVERSATION MESSAGES
+// ========================================
 export const getMessages = async (req, res) => {
   try {
     const { conversationId } = req.params;
+    const currentUserId = req.user._id;
 
     const conversation = await Conversation.findOne({
       _id: conversationId,
-      participants: req.user._id,
+      participants: currentUserId,
     });
 
     if (!conversation) {
@@ -85,84 +203,36 @@ export const getMessages = async (req, res) => {
 
     const messages = await Message.find({
       conversation: conversationId,
-      isDeleted: false,
+      deletedFor: { $ne: currentUserId },
     })
       .populate("sender", "username fullName profilePicture isVerified")
       .sort({ createdAt: 1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       messages,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("Get messages error:", error);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
   }
 };
 
-export const sendMessage = async (req, res) => {
-  try {
-    const { conversationId } = req.params;
-    const { text = "", media = null } = req.body;
-
-    if (!text && !media) {
-      return res.status(400).json({
-        success: false,
-        message: "Message cannot be empty",
-      });
-    }
-
-    const conversation = await Conversation.findOne({
-      _id: conversationId,
-      participants: req.user._id,
-    });
-
-    if (!conversation) {
-      return res.status(404).json({
-        success: false,
-        message: "Conversation not found",
-      });
-    }
-
-    const message = await Message.create({
-      conversation: conversationId,
-      sender: req.user._id,
-      text,
-      media,
-    });
-
-    await Conversation.findByIdAndUpdate(conversationId, {
-      lastMessage: message._id,
-      lastMessageAt: new Date(),
-    });
-
-    const populatedMessage = await Message.findById(message._id).populate(
-      "sender",
-      "username fullName profilePicture isVerified",
-    );
-
-    io.to(conversationId).emit("receive-message", populatedMessage);
-
-    res.status(201).json({
-      success: true,
-      message: populatedMessage,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
+// ========================================
+// MARK MESSAGES AS SEEN
+// ========================================
 export const markMessagesSeen = async (req, res) => {
   try {
     const { conversationId } = req.params;
+    const currentUserId = req.user._id;
 
     const conversation = await Conversation.findOne({
       _id: conversationId,
-      participants: req.user._id,
+      participants: currentUserId,
     });
 
     if (!conversation) {
@@ -175,27 +245,39 @@ export const markMessagesSeen = async (req, res) => {
     await Message.updateMany(
       {
         conversation: conversationId,
-        sender: {
-          $ne: req.user._id,
-        },
+        sender: { $ne: currentUserId },
         isSeen: false,
+        isDeleted: false,
+        deletedFor: { $ne: currentUserId },
       },
       {
-        isSeen: true,
-        seenAt: new Date(),
+        $set: {
+          isSeen: true,
+          seenAt: new Date(),
+        },
       },
     );
 
-    io.to(conversationId).emit("messages-seen", {
-      conversationId,
-      userId: req.user._id,
+    const payload = {
+      conversationId: conversationId.toString(),
+      userId: currentUserId.toString(),
+    };
+
+    // Notify other participants through their private rooms
+    conversation.participants.forEach((participantId) => {
+      if (participantId.toString() !== currentUserId.toString()) {
+        io.to(participantId.toString()).emit("messages-seen", payload);
+      }
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
+      message: "Messages marked as seen",
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("Mark messages seen error:", error);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });

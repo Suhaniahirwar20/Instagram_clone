@@ -10,6 +10,11 @@ import Session from "../models/sessionModel.js";
 import Otp from "../models/otpModel.js";
 
 import { sendOtpEmail } from "../services/emailService.js";
+import {
+  ensureUserSubscription,
+  reconcileSubscriptionValidity,
+  serializeSubscription,
+} from "../services/subscriptionService.js";
 import { getDeviceInfo } from "../utils/deviceInfo.js";
 import { generateOtp, hashOtp, verifyOtpHash } from "../utils/otpUtils.js";
 
@@ -117,6 +122,9 @@ export const register = async (req, res) => {
       profilePicture,
     });
 
+    // Assign default Free Plan subscription
+    const subscription = await ensureUserSubscription(user._id);
+
     // Create a session and generate tokens
     const { accessToken, refreshToken } = await createUserSession(user, req);
 
@@ -135,7 +143,9 @@ export const register = async (req, res) => {
       username: user.username,
       fullName: user.fullName,
       email: user.email,
+      role: user.role || "USER",
       profilePicture: user.profilePicture,
+      subscription: serializeSubscription(subscription),
     };
 
     return res.status(201).json({
@@ -288,6 +298,9 @@ export const login = async (req, res) => {
       });
     }
 
+    let subscription = await ensureUserSubscription(user._id);
+    subscription = await reconcileSubscriptionValidity(subscription);
+
     const { accessToken, refreshToken } = await createUserSession(user, req);
 
     await recordLoginAttempt(req, {
@@ -304,7 +317,9 @@ export const login = async (req, res) => {
       username: user.username,
       fullName: user.fullName,
       email: user.email,
+      role: user.role || "USER",
       profilePicture: user.profilePicture,
+      subscription: serializeSubscription(subscription),
     };
 
     res.status(200).json({
@@ -466,6 +481,9 @@ export const verifyOtp = async (req, res) => {
       });
     }
 
+    let subscription = await ensureUserSubscription(user._id);
+subscription = await reconcileSubscriptionValidity(subscription);
+
     // Mark OTP as used only if it is still valid and unused.
     // This prevents the same OTP from being consumed twice.
     const consumedOtp = await Otp.findOneAndUpdate(
@@ -506,7 +524,9 @@ export const verifyOtp = async (req, res) => {
       username: user.username,
       fullName: user.fullName,
       email: user.email,
+      role: user.role || "USER",
       profilePicture: user.profilePicture,
+      subscription: serializeSubscription(subscription),
     };
 
     return res.status(200).json({
@@ -717,9 +737,21 @@ export const me = async (req, res) => {
     res.set("Pragma", "no-cache");
     res.set("Expires", "0");
 
+    let subscription = await ensureUserSubscription(req.user._id);
+    subscription = await reconcileSubscriptionValidity(subscription);
+    const serializedSub = serializeSubscription(subscription);
+    const userPayload =
+      typeof req.user.toObject === "function"
+        ? req.user.toObject()
+        : { ...req.user };
+
     return res.status(200).json({
       success: true,
-      user: req.user,
+      user: {
+        ...userPayload,
+        subscription: serializedSub,
+      },
+      subscription: serializedSub,
     });
   } catch (error) {
     console.error("Get current user error:", error);

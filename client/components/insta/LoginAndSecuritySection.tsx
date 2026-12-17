@@ -14,12 +14,14 @@ import {
   Laptop,
   LogOut,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import useAuthStore from "@/store/authStore";
 import axiosInstance from "@/lib/axios";
 import { toast } from "../ui/toast";
 import PhoneOtpVerificationScreen from "./PhoneOtpVerificationScreen";
 
 const LoginAndSecuritySection = () => {
+  const t = useTranslations("Common");
   const user = useAuthStore((state: any) => state.user);
   const setUser = useAuthStore((state: any) => state.setUser);
 
@@ -60,14 +62,14 @@ const LoginAndSecuritySection = () => {
       id: "1",
       device: "Windows PC · Chrome",
       location: "Bhopal, India",
-      status: "This device",
+      statusKey: "thisDevice" as const,
       isCurrent: true,
     },
     {
       id: "2",
       device: "Android Phone · Instagram App",
       location: "Sehore, India",
-      status: "Active 2 hours ago",
+      statusKey: "activeTwoHoursAgo" as const,
       isCurrent: false,
     },
   ]);
@@ -102,9 +104,8 @@ const LoginAndSecuritySection = () => {
 
     toast.add({
       type: "info",
-      title: "Verification required",
-      description:
-        "Email address can only be updated after email verification.",
+      title: t("verificationRequired"),
+      description: t("emailVerificationRequiredDesc"),
     });
   };
 
@@ -116,7 +117,7 @@ const LoginAndSecuritySection = () => {
     if (!/^\+[1-9]\d{7,14}$/.test(trimmedPhone)) {
       toast.add({
         type: "error",
-        description: "Enter a valid mobile number with country code.",
+        description: t("enterValidMobileWithCode"),
       });
       return;
     }
@@ -134,13 +135,13 @@ const LoginAndSecuritySection = () => {
 
       toast.add({
         type: "success",
-        title: "Verification code sent",
+        title: t("verificationCodeSent"),
       });
     } catch (err: any) {
       toast.add({
         type: "error",
         description:
-          err.response?.data?.message || "Failed to send verification SMS.",
+          err.response?.data?.message || t("failedToSendVerificationSms"),
       });
     } finally {
       setSavingContact(false);
@@ -152,7 +153,7 @@ const LoginAndSecuritySection = () => {
     if (passwords.newPassword !== passwords.confirmPassword) {
       toast.add({
         type: "error",
-        description: "New passwords do not match.",
+        description: t("newPasswordsDoNotMatch"),
       });
       return;
     }
@@ -166,7 +167,7 @@ const LoginAndSecuritySection = () => {
 
       toast.add({
         type: "success",
-        title: "Password updated successfully",
+        title: t("passwordUpdatedSuccessfully"),
       });
       setPasswords({
         currentPassword: "",
@@ -177,8 +178,7 @@ const LoginAndSecuritySection = () => {
     } catch (err: any) {
       toast.add({
         type: "error",
-        description:
-          err.response?.data?.message || "Failed to update password.",
+        description: err.response?.data?.message || t("failedToUpdatePassword"),
       });
     } finally {
       setSavingPassword(false);
@@ -189,7 +189,7 @@ const LoginAndSecuritySection = () => {
     setSessions((prev) => prev.filter((item) => item.id !== id));
     toast.add({
       type: "success",
-      title: "Logged out of device",
+      title: t("loggedOutOfDevice"),
     });
   };
 
@@ -198,20 +198,20 @@ const LoginAndSecuritySection = () => {
       {/* Header */}
       <div>
         <h2 className="text-[22px] font-bold text-ig-text">
-          Login and security
+          {t("loginAndSecurity")}
         </h2>
         <p className="mt-1 text-[14px] text-ig-muted">
-          Manage your passwords, login preferences and recovery methods.
+          {t("loginAndSecurityDesc")}
         </p>
       </div>
 
       {/* Group 1: Login & Recovery */}
       <div>
         <h3 className="mb-3 text-[15px] font-semibold text-ig-text">
-          Login &amp; recovery
+          {t("loginAndRecovery")}
         </h3>
         <p className="mb-3 text-[13px] text-ig-muted">
-          Manage your passwords, login preferences and recovery methods.
+          {t("loginAndSecurityDesc")}
         </p>
 
         <div className="overflow-hidden rounded-2xl border border-ig-border bg-ig-surface divide-y divide-ig-border">
@@ -225,10 +225,10 @@ const LoginAndSecuritySection = () => {
               <MailCheck size={20} className="shrink-0 text-ig-text" />
               <div>
                 <p className="text-[14px] font-semibold text-ig-text">
-                  Contact info
+                  {t("contactInfo")}
                 </p>
                 <p className="mt-0.5 text-[12px] text-ig-muted">
-                  Manage your email address and phone number
+                  {t("contactInfoDesc")}
                 </p>
               </div>
             </div>
@@ -245,10 +245,10 @@ const LoginAndSecuritySection = () => {
               <KeyRound size={20} className="shrink-0 text-ig-text" />
               <div>
                 <p className="text-[14px] font-semibold text-ig-text">
-                  Change password
+                  {t("changePassword")}
                 </p>
                 <p className="mt-0.5 text-[12px] text-ig-muted">
-                  Update your password regularly to keep your account safe
+                  {t("changePasswordDesc")}
                 </p>
               </div>
             </div>
@@ -265,12 +265,12 @@ const LoginAndSecuritySection = () => {
               <ShieldCheck size={20} className="shrink-0 text-ig-text" />
               <div>
                 <p className="text-[14px] font-semibold text-ig-text">
-                  Two-factor authentication
+                  {t("twoFactorAuth")}
                 </p>
                 <p className="mt-0.5 text-[12px] text-ig-muted">
                   {twoFactorEnabled
-                    ? "On · Extra security enabled"
-                    : "Recommended · Add an extra layer of security"}
+                    ? t("twoFactorEnabledDesc")
+                    : t("twoFactorRecommendedDesc")}
                 </p>
               </div>
             </div>
@@ -287,10 +287,10 @@ const LoginAndSecuritySection = () => {
               <KeyRound size={20} className="shrink-0 text-ig-text" />
               <div>
                 <p className="text-[14px] font-semibold text-ig-text">
-                  Passkey
+                  {t("passkey")}
                 </p>
                 <p className="mt-0.5 text-[12px] text-ig-muted">
-                  Sign in securely without a password
+                  {t("passkeyDesc")}
                 </p>
               </div>
             </div>
@@ -302,11 +302,10 @@ const LoginAndSecuritySection = () => {
       {/* Group 2: Security Checks */}
       <div>
         <h3 className="mb-1 text-[15px] font-semibold text-ig-text">
-          Security checks
+          {t("securityChecks")}
         </h3>
         <p className="mb-3 text-[13px] text-ig-muted">
-          Review security issues by running checks across apps, devices and
-          emails sent.
+          {t("securityChecksDesc")}
         </p>
 
         <div className="overflow-hidden rounded-2xl border border-ig-border bg-ig-surface divide-y divide-ig-border">
@@ -320,10 +319,10 @@ const LoginAndSecuritySection = () => {
               <Smartphone size={20} className="shrink-0 text-ig-text" />
               <div>
                 <p className="text-[14px] font-semibold text-ig-text">
-                  Where you&apos;re logged in
+                  {t("whereYoureLoggedIn")}
                 </p>
                 <p className="mt-0.5 text-[12px] text-ig-muted">
-                  {sessions.length} active sessions
+                  {t("activeSessionsCount", { count: sessions.length })}
                 </p>
               </div>
             </div>
@@ -336,10 +335,10 @@ const LoginAndSecuritySection = () => {
               <MailCheck size={20} className="shrink-0 text-ig-text" />
               <div>
                 <p className="text-[14px] font-semibold text-ig-text">
-                  Emails from Meta
+                  {t("emailsFromMeta")}
                 </p>
                 <p className="mt-0.5 text-[12px] text-ig-muted">
-                  Review recent emails about your account security
+                  {t("emailsFromMetaDesc")}
                 </p>
               </div>
             </div>
@@ -373,7 +372,7 @@ const LoginAndSecuritySection = () => {
                     setActiveModal(null);
                   }
                 }}
-                aria-label="Back"
+                aria-label={t("back")}
                 className="-ml-2 rounded-full p-2 text-gray-900 transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-800"
               >
                 <ChevronLeft size={22} strokeWidth={2} />
@@ -382,7 +381,7 @@ const LoginAndSecuritySection = () => {
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                aria-label="Close"
+                aria-label={t("close")}
                 className="-mr-2 rounded-full p-2 text-gray-900 transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-800"
               >
                 <X size={22} strokeWidth={2} />
@@ -393,11 +392,10 @@ const LoginAndSecuritySection = () => {
             {contactSubView === "list" && (
               <div className="mt-3 pb-4">
                 <h3 className="text-[22px] font-bold tracking-tight text-gray-900 dark:text-white">
-                  Contact info
+                  {t("contactInfo")}
                 </h3>
                 <p className="mt-1.5 text-[14px] leading-relaxed text-gray-600 dark:text-neutral-400">
-                  Use this info to log in or recover your profiles and devices
-                  in this Meta Account.
+                  {t("contactInfoModalDesc")}
                 </p>
 
                 {/* Stacked Email & Phone Card */}
@@ -418,7 +416,7 @@ const LoginAndSecuritySection = () => {
                         className="shrink-0 text-gray-900 dark:text-white"
                       />
                       <span className="truncate text-[14px] font-medium text-gray-900 dark:text-white">
-                        {user?.email || "No email added"}
+                        {user?.email || t("noEmailAdded")}
                       </span>
                     </div>
                     <ChevronRight
@@ -444,11 +442,11 @@ const LoginAndSecuritySection = () => {
                       />
                       <div className="min-w-0">
                         <p className="truncate text-[14px] font-medium text-gray-900 dark:text-white">
-                          {user?.phoneNumber || "No phone number added"}
+                          {user?.phoneNumber || t("noPhoneAdded")}
                         </p>
                         {user?.phoneNumber && (
                           <p className="mt-0.5 text-[12px] font-medium text-[#B4690E] dark:text-[#F59E0B]">
-                            Used for limited purposes
+                            {t("usedForLimitedPurposes")}
                           </p>
                         )}
                       </div>
@@ -467,7 +465,7 @@ const LoginAndSecuritySection = () => {
                     onClick={() => setActiveModal("alerts")}
                     className="text-[13px] font-semibold text-[#0064E0] hover:underline dark:text-[#4599FF]"
                   >
-                    See notification preferences
+                    {t("seeNotificationPreferences")}
                   </button>
                 </div>
 
@@ -477,7 +475,7 @@ const LoginAndSecuritySection = () => {
                   onClick={() => setContactSubView("chooseType")}
                   className="mt-5 flex w-full items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-4 text-left text-[14px] font-semibold text-[#0064E0] transition-colors hover:bg-gray-50 dark:border-neutral-700 dark:bg-[#1C1C1C] dark:text-[#4599FF] dark:hover:bg-neutral-800"
                 >
-                  <span>Add new contact info</span>
+                  <span>{t("addNewContactInfo")}</span>
                 </button>
               </div>
             )}
@@ -486,11 +484,10 @@ const LoginAndSecuritySection = () => {
             {contactSubView === "chooseType" && (
               <div className="mt-3 pb-4">
                 <h3 className="text-[22px] font-bold text-gray-900 dark:text-white">
-                  Add new contact info
+                  {t("addNewContactInfo")}
                 </h3>
                 <p className="mt-1.5 text-[14px] text-gray-600 dark:text-neutral-400">
-                  Choose whether you want to add a new mobile number or email
-                  address.
+                  {t("addNewContactInfoDesc")}
                 </p>
 
                 <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white divide-y divide-gray-200 dark:border-neutral-700 dark:bg-[#1C1C1C] dark:divide-neutral-700">
@@ -508,7 +505,7 @@ const LoginAndSecuritySection = () => {
                         className="text-gray-900 dark:text-white"
                       />
                       <span className="text-[14px] font-semibold">
-                        Add mobile number
+                        {t("addMobileNumber")}
                       </span>
                     </div>
                     <ChevronRight
@@ -531,7 +528,7 @@ const LoginAndSecuritySection = () => {
                         className="text-gray-900 dark:text-white"
                       />
                       <span className="text-[14px] font-semibold">
-                        Add email address
+                        {t("addEmailAddress")}
                       </span>
                     </div>
                     <ChevronRight
@@ -548,18 +545,17 @@ const LoginAndSecuritySection = () => {
               <form onSubmit={handleSaveEmail} className="mt-3 pb-2 space-y-4">
                 <div>
                   <h3 className="text-[22px] font-bold text-gray-900 dark:text-white">
-                    Add email address
+                    {t("addEmailAddress")}
                   </h3>
                   <p className="mt-1.5 text-[14px] text-gray-600 dark:text-neutral-400">
-                    Enter the email address you want to use for login and
-                    account recovery.
+                    {t("addEmailAddressDesc")}
                   </p>
                 </div>
 
                 <input
                   type="email"
                   required
-                  placeholder="Enter email address"
+                  placeholder={t("enterEmailAddressPlaceholder")}
                   value={contactInput}
                   onChange={(e) => setContactInput(e.target.value)}
                   className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3.5 text-sm text-gray-900 outline-none focus:border-[#0064E0] dark:border-neutral-700 dark:bg-[#1C1C1C] dark:text-white"
@@ -570,7 +566,7 @@ const LoginAndSecuritySection = () => {
                   disabled={savingContact}
                   className="w-full rounded-full bg-[#0064E0] py-3 text-sm font-semibold text-white transition hover:bg-[#0054BD] disabled:opacity-50"
                 >
-                  {savingContact ? "Saving..." : "Next"}
+                  {savingContact ? t("saving") : t("next")}
                 </button>
               </form>
             )}
@@ -583,10 +579,10 @@ const LoginAndSecuritySection = () => {
               >
                 <div>
                   <h3 className="text-[22px] font-bold text-gray-900 dark:text-white">
-                    Add mobile number
+                    {t("addMobileNumber")}
                   </h3>
                   <p className="mt-1.5 text-[14px] text-gray-600 dark:text-neutral-400">
-                    Enter your mobile number with country code (e.g., +91).
+                    {t("addMobileNumberDesc")}
                   </p>
                 </div>
 
@@ -604,7 +600,7 @@ const LoginAndSecuritySection = () => {
                   disabled={savingContact || !contactInput.trim()}
                   className="w-full rounded-full bg-[#0064E0] py-3 text-sm font-semibold text-white transition hover:bg-[#0054BD] disabled:opacity-50"
                 >
-                  {savingContact ? "Sending code..." : "Next"}
+                  {savingContact ? t("sendingCode") : t("next")}
                 </button>
               </form>
             )}
@@ -644,10 +640,11 @@ const LoginAndSecuritySection = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">Change password</h3>
+              <h3 className="text-lg font-bold">{t("changePassword")}</h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
+                aria-label={t("close")}
                 className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
               >
                 <X size={18} />
@@ -655,15 +652,14 @@ const LoginAndSecuritySection = () => {
             </div>
 
             <p className="mt-1.5 text-xs text-gray-600 dark:text-neutral-400">
-              Your password must be at least 6 characters and include a
-              combination of numbers, letters and special characters.
+              {t("passwordRequirementsDesc")}
             </p>
 
             <form onSubmit={handlePasswordSubmit} className="mt-5 space-y-3.5">
               <input
                 type="password"
                 required
-                placeholder="Current password"
+                placeholder={t("currentPassword")}
                 value={passwords.currentPassword}
                 onChange={(e) =>
                   setPasswords({
@@ -677,7 +673,7 @@ const LoginAndSecuritySection = () => {
                 type="password"
                 required
                 minLength={6}
-                placeholder="New password"
+                placeholder={t("newPassword")}
                 value={passwords.newPassword}
                 onChange={(e) =>
                   setPasswords({ ...passwords, newPassword: e.target.value })
@@ -688,7 +684,7 @@ const LoginAndSecuritySection = () => {
                 type="password"
                 required
                 minLength={6}
-                placeholder="Re-type new password"
+                placeholder={t("retypeNewPassword")}
                 value={passwords.confirmPassword}
                 onChange={(e) =>
                   setPasswords({
@@ -704,7 +700,7 @@ const LoginAndSecuritySection = () => {
                 disabled={savingPassword}
                 className="mt-2 w-full rounded-full bg-[#0064E0] py-2.5 text-sm font-semibold text-white transition hover:bg-[#0054BD] disabled:opacity-50"
               >
-                {savingPassword ? "Updating..." : "Change password"}
+                {savingPassword ? t("updating") : t("changePassword")}
               </button>
             </form>
           </div>
@@ -722,10 +718,11 @@ const LoginAndSecuritySection = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">Two-factor authentication</h3>
+              <h3 className="text-lg font-bold">{t("twoFactorAuth")}</h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
+                aria-label={t("close")}
                 className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
               >
                 <X size={18} />
@@ -733,15 +730,16 @@ const LoginAndSecuritySection = () => {
             </div>
 
             <p className="mt-2 text-sm text-gray-600 dark:text-neutral-400">
-              Protect your account by requiring an extra verification code
-              whenever you log in from an unrecognized device.
+              {t("twoFactorModalDesc")}
             </p>
 
             <div className="mt-5 flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-neutral-700 dark:bg-[#1C1C1C]">
               <div>
-                <p className="text-sm font-semibold">Email / SMS OTP</p>
+                <p className="text-sm font-semibold">{t("emailSmsOtp")}</p>
                 <p className="text-xs text-gray-600 dark:text-neutral-400">
-                  Send login codes to {user?.email || "your registered email"}
+                  {t("sendLoginCodesTo", {
+                    destination: user?.email || t("yourRegisteredEmail"),
+                  })}
                 </p>
               </div>
 
@@ -754,8 +752,8 @@ const LoginAndSecuritySection = () => {
                   toast.add({
                     type: "success",
                     title: !twoFactorEnabled
-                      ? "Two-factor authentication enabled"
-                      : "Two-factor authentication turned off",
+                      ? t("twoFactorEnabledToast")
+                      : t("twoFactorDisabledToast"),
                   });
                 }}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
@@ -784,10 +782,11 @@ const LoginAndSecuritySection = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">Where you&apos;re logged in</h3>
+              <h3 className="text-lg font-bold">{t("whereYoureLoggedIn")}</h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
+                aria-label={t("close")}
                 className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
               >
                 <X size={18} />
@@ -816,7 +815,7 @@ const LoginAndSecuritySection = () => {
                               : ""
                           }
                         >
-                          {session.status}
+                          {t(session.statusKey)}
                         </span>
                       </p>
                     </div>
@@ -829,7 +828,7 @@ const LoginAndSecuritySection = () => {
                       className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/10"
                     >
                       <LogOut size={14} />
-                      <span>Log out</span>
+                      <span>{t("logOut")}</span>
                     </button>
                   )}
                 </div>
@@ -850,10 +849,11 @@ const LoginAndSecuritySection = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">Login alerts</h3>
+              <h3 className="text-lg font-bold">{t("loginAlerts")}</h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
+                aria-label={t("close")}
                 className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
               >
                 <X size={18} />
@@ -862,11 +862,9 @@ const LoginAndSecuritySection = () => {
 
             <div className="mt-4 flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-neutral-700 dark:bg-[#1C1C1C]">
               <div>
-                <p className="text-sm font-semibold">
-                  Email &amp; In-app alerts
-                </p>
+                <p className="text-sm font-semibold">{t("emailInAppAlerts")}</p>
                 <p className="text-xs text-gray-600 dark:text-neutral-400">
-                  Get notified when a new device logs into your account
+                  {t("emailInAppAlertsDesc")}
                 </p>
               </div>
 

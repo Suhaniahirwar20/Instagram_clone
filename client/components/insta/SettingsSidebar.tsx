@@ -20,7 +20,7 @@ import {
   type Language,
 } from "@/lib/languages";
 
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 
 import axiosInstance from "@/lib/axios";
 import useAuthStore from "@/store/authStore";
@@ -52,6 +52,7 @@ const SettingsSidebar = () => {
   const [showLanguageDialog, setShowLanguageDialog] = useState(false);
   const [showOtpScreen, setShowOtpScreen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
 
   const [selectedLanguage, setSelectedLanguage] = useState<Language>("en");
 
@@ -68,14 +69,12 @@ const SettingsSidebar = () => {
   const [message, setMessage] = useState("");
 
   const setUser = useAuthStore((state: any) => state.setUser);
-
   const { language, applyVerifiedLanguage } = useLanguage();
 
   useEffect(() => {
     setSelectedLanguage(language);
   }, [language]);
 
-  // Resend OTP countdown
   useEffect(() => {
     if (resendSeconds <= 0) return;
 
@@ -127,12 +126,7 @@ const SettingsSidebar = () => {
     },
   ];
 
-  // Request language OTP
   const handleLanguageContinue = async () => {
-    console.log("Language check:", {
-      selectedLanguage,
-      currentLanguage: language,
-    });
     setError("");
     setMessage("");
 
@@ -162,7 +156,6 @@ const SettingsSidebar = () => {
     }
   };
 
-  // Verify language OTP
   const handleVerifyOtp = async () => {
     setError("");
     setMessage("");
@@ -180,10 +173,8 @@ const SettingsSidebar = () => {
         otp,
       });
 
-      // Update language context only after successful verification
       applyVerifiedLanguage(response.data.language);
 
-      // Keep authenticated user data synchronized
       if (response.data.user) {
         setUser(response.data.user);
       }
@@ -205,7 +196,6 @@ const SettingsSidebar = () => {
     }
   };
 
-  // Resend language OTP
   const handleResendOtp = async () => {
     setError("");
     setMessage("");
@@ -265,7 +255,7 @@ const SettingsSidebar = () => {
         {/* Your Account */}
         <div className="px-2 pb-3">
           <p className="px-3.5 py-2 text-xs font-semibold text-ig-muted">
-            Your account
+            {t("yourAccount")}
           </p>
 
           <button
@@ -276,12 +266,11 @@ const SettingsSidebar = () => {
             <MetaInfinityIcon className="mt-0.5 h-5 w-5 shrink-0 text-ig-text" />
             <div className="min-w-0">
               <p className="text-sm font-semibold leading-snug text-ig-text">
-                Meta Accounts
+                {t("metaAccounts")}
               </p>
 
               <p className="mt-1 text-xs leading-relaxed text-ig-muted">
-                Password, security, personal details, cross-profile experiences,
-                ad preferences
+                {t("metaAccountsDesc")}
               </p>
             </div>
           </button>
@@ -322,27 +311,37 @@ const SettingsSidebar = () => {
                   )
                   .map((item) => {
                     const isEditProfile = item === "editProfile";
+                    const isCloseFriends = item === "settingsCloseFriends";
                     const isLanguage = item === "settingsLanguage";
+
+                    const isActive =
+                      (isEditProfile && pathname?.includes("/profile/edit")) ||
+                      (isCloseFriends &&
+                        pathname?.includes("/settings/close-friends"));
 
                     return (
                       <button
                         key={item}
                         type="button"
                         onClick={() => {
-                          if (isLanguage) {
+                          if (isEditProfile) {
+                            router.push("/profile/edit");
+                          } else if (isCloseFriends) {
+                            router.push("/profile/close-friends");
+                          } else if (isLanguage) {
                             setError("");
                             setShowLanguageDialog(true);
                           }
                         }}
                         className={`w-full flex items-center justify-between pl-12 pr-5 py-3 text-left text-sm transition-colors ${
-                          isEditProfile
+                          isActive
                             ? "bg-ig-hover font-semibold"
                             : "hover:bg-ig-hover"
                         }`}
                       >
                         <span>{t(item)}</span>
 
-                        {(isEditProfile || isLanguage) && (
+                        {(isEditProfile || isCloseFriends || isLanguage) && (
                           <ChevronRight size={17} className="text-ig-muted" />
                         )}
                       </button>

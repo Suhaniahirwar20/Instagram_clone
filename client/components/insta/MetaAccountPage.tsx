@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import useAuthStore from "@/store/authStore";
 import {
   Home,
@@ -20,6 +21,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import LoginAndSecuritySection from "./LoginAndSecuritySection";
+import MetaSubscriptionsSection from "./MetaSubscriptionsSection";
 
 const MetaInfinityIcon = ({
   className = "h-5 w-5",
@@ -67,44 +69,68 @@ interface MetaAccountPageProps {
 }
 
 const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
+  const t = useTranslations("Common");
   const user = useAuthStore((state: any) => state.user);
   const [activeTab, setActiveTab] = useState<MetaNavKey>("home");
   const [showAnnouncement, setShowAnnouncement] = useState(true);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get("tab") as MetaNavKey | null;
+    if (
+      tabParam &&
+      [
+        "home",
+        "security",
+        "crossProfile",
+        "permissions",
+        "ads",
+        "pay",
+        "subscriptions",
+        "manage",
+      ].includes(tabParam)
+    ) {
+      setActiveTab(tabParam);
+    }
+  }, []);
+
   const navItems: { key: MetaNavKey; label: string; icon: any }[] = [
-    { key: "home", label: "Home", icon: Home },
-    { key: "security", label: "Login and security", icon: Shield },
+    { key: "home", label: t("home"), icon: Home },
+    { key: "security", label: t("loginAndSecurity"), icon: Shield },
     {
       key: "crossProfile",
-      label: "Cross-profile experiences",
+      label: t("crossProfileExperiences"),
       icon: Users,
     },
     {
       key: "permissions",
-      label: "Your information and permissions",
+      label: t("yourInformationAndPermissions"),
       icon: FileLock2,
     },
-    { key: "ads", label: "Ad preferences", icon: Megaphone },
-    { key: "pay", label: "Meta Pay", icon: CreditCard },
-    { key: "subscriptions", label: "Subscriptions", icon: RefreshCw },
-    { key: "manage", label: "Manage account", icon: UserCircle },
+    { key: "ads", label: t("adPreferences"), icon: Megaphone },
+    { key: "pay", label: t("metaPay"), icon: CreditCard },
+    { key: "subscriptions", label: t("subscriptions"), icon: RefreshCw },
+    { key: "manage", label: t("manageAccount"), icon: UserCircle },
   ];
 
   const moreFromMeta = [
     {
-      title: "Meta Verified",
+      id: "metaVerified",
+      title: t("metaVerified"),
       icon: BadgeCheck,
       iconColor: "text-[#1D9BF0]",
       bgGlow: "bg-[#1D9BF0]/15",
     },
     {
-      title: "Family Center",
+      id: "familyCenter",
+      title: t("familyCenter"),
       icon: Users,
       iconColor: "text-[#3B82F6]",
       bgGlow: "bg-[#3B82F6]/15",
     },
     {
-      title: "AI Glasses",
+      id: "aiGlasses",
+      title: t("aiGlasses"),
       icon: Glasses,
       iconColor: "text-[#2563EB] dark:text-[#60A5FA]",
       bgGlow: "bg-[#3B82F6]/15",
@@ -124,7 +150,7 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
               className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-ig-muted transition-colors hover:text-ig-text"
             >
               <ArrowLeft size={15} />
-              <span>Back to Instagram</span>
+              <span>{t("backToInstagram")}</span>
             </button>
           )}
 
@@ -137,17 +163,17 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
           </div>
 
           <h1 className="mt-2.5 text-[24px] font-bold tracking-tight text-ig-text">
-            Meta Account
+            {t("metaAccount")}
           </h1>
 
           <p className="mt-2 text-[13px] leading-relaxed text-ig-muted">
-            Control how your account works across Meta apps and devices.{" "}
+            {t("metaAccountDesc")}{" "}
             <a
               href="#learn-more"
               onClick={(e) => e.preventDefault()}
               className="font-medium text-[#0064E0] hover:underline dark:text-[#4599FF]"
             >
-              Learn more
+              {t("learnMore")}
             </a>
           </p>
 
@@ -185,6 +211,8 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
           <div className="mx-auto max-w-[680px]">
             {activeTab === "security" ? (
               <LoginAndSecuritySection />
+            ) : activeTab === "subscriptions" ? (
+              <MetaSubscriptionsSection />
             ) : (
               <>
                 {/* Top Announcement Banner */}
@@ -197,11 +225,10 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
 
                       <div className="min-w-0">
                         <p className="text-[14px] font-semibold text-ig-text">
-                          About your Meta Account
+                          {t("aboutYourMetaAccount")}
                         </p>
                         <p className="mt-0.5 text-[13px] text-ig-muted">
-                          Learn what&apos;s new and what&apos;s staying the
-                          same.
+                          {t("aboutYourMetaAccountDesc")}
                         </p>
                       </div>
                     </div>
@@ -209,7 +236,7 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
                     <button
                       type="button"
                       onClick={() => setShowAnnouncement(false)}
-                      aria-label="Dismiss announcement"
+                      aria-label={t("dismissAnnouncement")}
                       className="shrink-0 rounded-full p-1.5 text-ig-muted transition-colors hover:bg-ig-hover hover:text-ig-text"
                     >
                       <X size={18} />
@@ -219,10 +246,11 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
 
                 {/* Page Heading */}
                 <div>
-                  <h2 className="text-[22px] font-bold text-ig-text">Home</h2>
+                  <h2 className="text-[22px] font-bold text-ig-text">
+                    {t("home")}
+                  </h2>
                   <p className="mt-1 text-[14px] text-ig-muted">
-                    Manage your settings across your profiles and Meta devices
-                    all in one place.
+                    {t("metaHomeDesc")}
                   </p>
                 </div>
 
@@ -241,7 +269,7 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
                           {user?.email || "suhaniahirwar96@gmail.com"}
                         </p>
                         <p className="mt-0.5 text-[13px] text-ig-muted">
-                          2 profiles
+                          {t("twoProfiles")}
                         </p>
                       </div>
                     </div>
@@ -254,7 +282,7 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
                           {user?.profilePicture ? (
                             <img
                               src={user.profilePicture}
-                              alt="Instagram profile"
+                              alt={t("instagramProfileAlt")}
                               className="h-full w-full rounded-full object-cover"
                             />
                           ) : (
@@ -272,7 +300,7 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
                           {user?.profilePicture ? (
                             <img
                               src={user.profilePicture}
-                              alt="WhatsApp profile"
+                              alt={t("whatsappProfileAlt")}
                               className="h-full w-full rounded-full object-cover"
                             />
                           ) : (
@@ -303,10 +331,10 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
 
                       <div className="min-w-0">
                         <p className="text-[14px] font-semibold text-ig-text">
-                          Meta Security Checkup
+                          {t("metaSecurityCheckup")}
                         </p>
                         <p className="mt-0.5 text-[13px] font-medium text-[#0064E0] dark:text-[#4599FF]">
-                          2 recommended actions
+                          {t("recommendedActionsCount", { count: 2 })}
                         </p>
                       </div>
                     </div>
@@ -321,7 +349,7 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
                 {/* More from Meta Section */}
                 <div className="mt-8">
                   <h3 className="text-[16px] font-semibold text-ig-text">
-                    More from Meta
+                    {t("moreFromMeta")}
                   </h3>
 
                   <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -329,8 +357,13 @@ const MetaAccountPage = ({ onBack }: MetaAccountPageProps) => {
                       const CardIcon = card.icon;
                       return (
                         <button
-                          key={card.title}
+                          key={card.id}
                           type="button"
+                          onClick={() => {
+                            if (card.id === "metaVerified") {
+                              setActiveTab("subscriptions");
+                            }
+                          }}
                           className="flex flex-col items-start justify-between rounded-2xl border border-ig-border bg-ig-surface p-4 text-left transition-colors hover:bg-ig-hover"
                         >
                           <div

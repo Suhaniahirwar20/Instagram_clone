@@ -8,15 +8,20 @@ import {
   interactWithStory,
   addCloseFriend,
   getCloseFriends,
+  searchCloseFriendCandidates,
   removeCloseFriend,
+  getArchivedStories,
+  deleteStoryMediaSlide,
+} from "../controllers/storyController.js";
+
+import {
   createHighlight,
   getHighlights,
   updateHighlight,
   deleteHighlight,
   addStoryToHighlight,
   removeStoryFromHighlight,
-  deleteStory,
-} from "../controllers/storyController.js";
+} from "../controllers/storyHighlightController.js";
 
 import {
   getStoryAnalytics,
@@ -29,66 +34,76 @@ import storyUpload from "../middleware/storyUploadMiddleware.js";
 
 const router = express.Router();
 
-// Create a story with multiple images/videos
+// ========================================
+// STORIES
+// ========================================
+
+// Create a story
 router.post("/", protect, storyUpload.array("media", 10), createStory);
 
 // Get stories visible to the logged-in user
 router.get("/", protect, getStories);
 
-// Record a story view
-router.post("/:storyId/view", protect, viewStory);
+// ========================================
+// CLOSE FRIENDS
+// ========================================
 
-// Send a reaction or reply
-router.post("/:storyId/interact", protect, interactWithStory);
-
-// Add a user to Close Friends
 router.post("/close-friends/:friendId", protect, addCloseFriend);
 
-// Remove a user from Close Friends
 router.delete("/close-friends/:friendId", protect, removeCloseFriend);
 
-// Get my Close Friends list
+router.get("/close-friends/search", protect, searchCloseFriendCandidates);
+
 router.get("/close-friends", protect, getCloseFriends);
 
-// Create a highlight
+// ========================================
+// STORY HIGHLIGHTS
+// ========================================
+
 router.post("/highlights", protect, createHighlight);
 
-// Get my highlights
 router.get("/highlights", protect, getHighlights);
 
-// Update a highlight
 router.put("/highlights/:highlightId", protect, updateHighlight);
 
-// Delete a highlight
 router.delete("/highlights/:highlightId", protect, deleteHighlight);
 
-// Add a story to a highlight
 router.post(
   "/highlights/:highlightId/stories/:storyId",
   protect,
   addStoryToHighlight,
 );
 
-// Remove a story from a highlight
 router.delete(
   "/highlights/:highlightId/stories/:storyId",
   protect,
   removeStoryFromHighlight,
 );
 
-// Delete a story
-router.delete("/:storyId", protect, deleteStory);
+// ========================================
+// STORY INTERACTIONS
+// ========================================
 
-// Get story analytics
+// Record a view for a particular media slide
+router.post("/:storyId/view", protect, viewStory);
+
+// Send a reaction or reply to a particular media slide
+router.post("/:storyId/interact", protect, interactWithStory);
+
+router.get("/archived", protect, getArchivedStories);
+
+router.delete("/:storyId/media/:mediaId", protect, deleteStoryMediaSlide);
+
+// ========================================
+// STORY ANALYTICS
+// ========================================
+
 router.get("/:storyId/analytics", protect, getStoryAnalytics);
 
-// Get story viewers
 router.get("/:storyId/viewers", protect, getStoryViewers);
 
-// Get story replies
 router.get("/:storyId/replies", protect, getStoryReplies);
 
-// Get story view timeline
 router.get("/:storyId/timeline", protect, getStoryViewTimeline);
 
 export default router;

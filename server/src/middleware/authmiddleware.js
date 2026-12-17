@@ -4,7 +4,7 @@ import Session from "../models/sessionModel.js";
 
 export const protect = async (req, res, next) => {
   try {
-    // 1. Get access token from Authorization header
+    //  Get access token from Authorization header
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -23,10 +23,10 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    // 2. Verify access token
+    //  Verify access token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // 3. Check user ID and session ID inside the token
+    // Check user ID and session ID inside the token
     if (!decoded.id || !decoded.sid) {
       return res.status(401).json({
         success: false,
@@ -34,7 +34,7 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    // 4. Check whether the user exists
+    // Check whether the user exists
     const user = await User.findById(decoded.id).select(
       "-password -refreshToken",
     );
@@ -46,7 +46,14 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    // 5. Check whether the session is active in database
+    if (user.isSuspended) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended by an administrator.",
+      });
+    }
+
+    //Check whether the session is active in database
     const session = await Session.findOne({
       _id: decoded.sid,
       userId: decoded.id,

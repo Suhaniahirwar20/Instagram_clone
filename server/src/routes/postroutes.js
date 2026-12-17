@@ -1,5 +1,6 @@
 import express from "express";
 import { protect } from "../middleware/authmiddleware.js";
+import { validatePostAllowance } from "../middleware/checkPostLimit.js";
 import {
   createPost,
   getPosts,
@@ -9,7 +10,7 @@ import {
 const router = express.Router();
 
 router.get("/", getPosts);
-router.post("/", protect, createPost);
+router.post("/", protect, validatePostAllowance, createPost);
 router.get("/user/:username", getUserPosts);
 
 export default router;

@@ -5,12 +5,17 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { suggestedUsers } from "@/lib/mock-data";
 import useAuthStore from "@/store/authStore";
+import useStoryStore from "@/store/storyStore";
+import { UserRound } from "lucide-react";
 
 const RightSidebar = () => {
   const t = useTranslations("Common");
 
   const [followed, setFollowed] = useState<Record<string, boolean>>({});
   const user = useAuthStore((state) => state.user);
+  const hasActiveStory = useStoryStore((s) => s.hasActiveStory(user?._id));
+
+  const hasUnviewedStory = useStoryStore((s) => s.hasUnviewedStory(user?._id));
 
   const toggleFollow = (id: string) => {
     setFollowed((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -20,13 +25,28 @@ const RightSidebar = () => {
     <aside className="hidden lg:block w-[200px] shrink-0 pt-6">
       <div>
         <Link href="/profile">
-          <div className="w-11 h-11 rounded-full overflow-hidden story-gradient p-[2px] shrink-0">
-            <div className="w-full h-full rounded-full bg-ig-surface p-[1px]">
-              <img
-                src={user?.profilePicture || "/default-avatar.png"}
-                alt={user?.username || t("user")}
-                className="w-full h-full rounded-full object-cover"
-              />
+          <div
+            className={`w-11 h-11 rounded-full overflow-hidden shrink-0 ${
+              hasActiveStory
+                ? hasUnviewedStory
+                  ? "story-gradient p-[2px]"
+                  : "bg-[#c7c7c7] p-[2px]"
+                : ""
+            }`}
+          >
+            {" "}
+           <div className="w-full h-full rounded-full bg-ig-surface p-[1px] overflow-hidden">
+              {user?.profilePicture ? (
+                <img
+                  src={user.profilePicture}
+                  alt={user?.username || t("user")}
+                  className="w-full h-full rounded-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full rounded-full bg-ig-hover flex items-center justify-center">
+                  <UserRound size={20} className="text-ig-muted" />
+                </div>
+              )}
             </div>
           </div>
         </Link>
@@ -68,11 +88,17 @@ const RightSidebar = () => {
           <div key={user._id} className="flex items-center gap-3 px-1">
             <Link href={`/profile/${user.username}`}>
               <div className="w-8 h-8 rounded-full overflow-hidden shrink-0">
-                <img
-                  src={user.profilePic}
-                  alt={user.username}
-                  className="w-full h-full object-cover"
-                />
+                {user?.profilePic ? (
+                  <img
+                    src={user.profilePic}
+                    alt={user?.username || t("user")}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full rounded-full bg-ig-hover flex items-center justify-center">
+                    <UserRound size={20} className="text-ig-muted" />
+                  </div>
+                )}
               </div>
             </Link>
 

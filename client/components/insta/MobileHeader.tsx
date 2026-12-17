@@ -2,7 +2,7 @@
 
 import { mockConversations } from "@/lib/mock-data";
 import { useTheme } from "@/lib/theme-context";
-import { Heart, Moon, Sun } from "lucide-react";
+import { Crown, Heart, Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -28,7 +28,14 @@ const MobileHeader = () => {
           Instagram
         </span>
       </Link>
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-4">
+        <Link
+          href="/subscription"
+          aria-label={t("subscription")}
+          className="text-[#0095F6] active:opacity-60 transition-opacity"
+        >
+          <Crown size={20} strokeWidth={1.75} />
+        </Link>
         <button
           aria-label={t("notifications")}
           className="text-ig-text active:opacity-60 transition-opacity"

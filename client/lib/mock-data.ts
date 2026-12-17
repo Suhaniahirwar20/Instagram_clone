@@ -684,14 +684,24 @@ export const mockReels: Reel[] = [
 
 // ─── Direct Messages ──────────────────────────────────────────────────────────
 
+
 export interface DMessage {
-    _id: string;
-    senderId: string;
-    text: string;
-    sentAt: string;
-    seen: boolean;
-    reactionEmoji?: string;
+  _id: string;
+  senderId?: string;
+  sender?: string | { _id: string };
+  text: string;
+  sentAt: string;
+  createdAt?: string;
+  seen: boolean;
+  reactionEmoji?: string;
+  storyReaction?: {
+    story: string;
+    media: string;
+    previewUrl: string;
+    reaction: string;
+  };
 }
+
 
 export interface Conversation {
     _id: string;
