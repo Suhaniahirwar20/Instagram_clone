@@ -247,3 +247,8 @@
     opacity: 0;
   }
 }
+/* Hide default password reveal/clear icons in Microsoft Edge */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
