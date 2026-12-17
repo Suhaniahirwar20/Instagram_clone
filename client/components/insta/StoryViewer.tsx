@@ -776,7 +776,7 @@ const StoryViewer = ({
 
                           {item.completed && (
                             <span className="text-[11px] text-emerald-500 font-medium">
-                              {t("watchedFull")}
+                              {t("watched100Percent")}
                             </span>
                           )}
                         </div>
@@ -854,7 +854,7 @@ const StoryViewer = ({
                 role="status"
                 className={`text-center text-xs ${reactionError ? "text-red-300" : "text-white/80"}`}
               >
-                {reactionError ? t("reactionError") : t("sendingReaction")}
+                {reactionError ? t("couldntSendReaction") : t("sendingReaction")}
               </p>
             )}
 

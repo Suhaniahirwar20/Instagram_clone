@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import axiosInstance from "@/lib/axios";
 import { Calendar, Clock, Edit3, MapPin, Trash2, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 
 interface ScheduledPostItem {
   _id: string;
@@ -31,6 +32,9 @@ export default function ScheduledPostsModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const t = useTranslations("Common");
+  const locale = useLocale();
+
   const [posts, setPosts] = useState<ScheduledPostItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<ScheduledPostItem | null>(null);
@@ -41,6 +45,14 @@ export default function ScheduledPostsModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const statusLabels: Record<ScheduledPostItem["status"], string> = {
+    scheduled: t("statusScheduled"),
+    publishing: t("statusPublishing"),
+    published: t("statusPublished"),
+    cancelled: t("statusCancelled"),
+    failed: t("statusFailed"),
+  };
+
   const fetchPosts = useCallback(async () => {
     try {
       setLoading(true);
@@ -48,11 +60,11 @@ export default function ScheduledPostsModal({
       const res = await axiosInstance.get("/scheduled-posts");
       setPosts(res.data.data || []);
     } catch {
-      setError("Failed to load scheduled posts.");
+      setError(t("failedToLoadScheduledPosts"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (isOpen) {
@@ -73,7 +85,7 @@ export default function ScheduledPostsModal({
       Number.isNaN(parsedDate.getTime()) ||
       parsedDate.getTime() <= Date.now()
     ) {
-      setError("Scheduled date and time must be in the future.");
+      setError(t("scheduledDateMustBeFuture"));
       return;
     }
 
@@ -89,7 +101,7 @@ export default function ScheduledPostsModal({
       fetchPosts();
     } catch (err: any) {
       setError(
-        err?.response?.data?.message || "Failed to update scheduled post.",
+        err?.response?.data?.message || t("failedToUpdateScheduledPost"),
       );
     } finally {
       setSaving(false);
@@ -104,7 +116,7 @@ export default function ScheduledPostsModal({
       fetchPosts();
     } catch (err: any) {
       setError(
-        err?.response?.data?.message || "Failed to cancel scheduled post.",
+        err?.response?.data?.message || t("failedToCancelScheduledPost"),
       );
     }
   };
@@ -117,7 +129,7 @@ export default function ScheduledPostsModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div className="w-full max-w-2xl rounded-2xl border border-neutral-200 bg-white p-6 text-neutral-900 shadow-xl dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
         <div className="mb-4 flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
-          <h2 className="text-lg font-semibold">Scheduled Posts</h2>
+          <h2 className="text-lg font-semibold">{t("scheduledPosts")}</h2>
           <button
             onClick={onClose}
             className="rounded-lg p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800"
@@ -134,11 +146,11 @@ export default function ScheduledPostsModal({
 
         {loading ? (
           <div className="py-10 text-center text-sm text-neutral-500">
-            Loading...
+            {t("loading")}
           </div>
         ) : posts.length === 0 ? (
           <div className="py-10 text-center text-sm text-neutral-500">
-            No scheduled posts found.
+            {t("noScheduledPostsFound")}
           </div>
         ) : (
           <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
@@ -151,22 +163,22 @@ export default function ScheduledPostsModal({
                   {post.media?.[0]?.url && (
                     <img
                       src={post.media[0].url}
-                      alt="Preview"
+                      alt={t("preview")}
                       className="h-14 w-14 rounded-lg object-cover"
                     />
                   )}
                   <div>
                     <p className="line-clamp-2 text-sm font-medium">
-                      {post.caption || "No caption"}
+                      {post.caption || t("noCaption")}
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
                       <span className="inline-flex items-center gap-1">
                         <Calendar size={12} />
-                        {new Date(post.scheduledAt).toLocaleDateString()}
+                        {new Date(post.scheduledAt).toLocaleDateString(locale)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock size={12} />
-                        {new Date(post.scheduledAt).toLocaleTimeString([], {
+                        {new Date(post.scheduledAt).toLocaleTimeString(locale, {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
@@ -178,7 +190,7 @@ export default function ScheduledPostsModal({
                         </span>
                       )}
                       <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-medium capitalize dark:bg-neutral-800">
-                        {post.status}
+                        {statusLabels[post.status] || post.status}
                       </span>
                     </div>
                     {post.status === "failed" && post.lastError && (
@@ -201,7 +213,7 @@ export default function ScheduledPostsModal({
                         setScheduledAt(toLocalDateTimeInput(post.scheduledAt));
                       }}
                       className="rounded-lg border border-neutral-200 p-2 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-                      title="Edit / Reschedule"
+                      title={t("editReschedule")}
                     >
                       <Edit3 size={15} />
                     </button>
@@ -211,7 +223,7 @@ export default function ScheduledPostsModal({
                         setConfirmCancelId(post._id);
                       }}
                       className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-950/30"
-                      title="Cancel"
+                      title={t("cancel")}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -224,20 +236,22 @@ export default function ScheduledPostsModal({
 
         {editing && (
           <div className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-950">
-            <h3 className="mb-2 text-sm font-semibold">Edit / Reschedule</h3>
+            <h3 className="mb-2 text-sm font-semibold">
+              {t("editReschedule")}
+            </h3>
             <input
               type="text"
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               className="mb-2 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
-              placeholder="Caption & #hashtags"
+              placeholder={t("captionAndHashtags")}
             />
             <input
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               className="mb-2 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
-              placeholder="Location (optional)"
+              placeholder={t("locationOptional")}
             />
             <input
               type="datetime-local"
@@ -252,14 +266,14 @@ export default function ScheduledPostsModal({
                 disabled={saving}
                 className="rounded-lg px-3 py-1.5 text-sm"
               >
-                Cancel
+                {t("cancel")}
               </button>
               <button
                 onClick={handleSaveEdit}
                 disabled={saving}
                 className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                {saving ? "Saving..." : "Save"}
+                {saving ? t("saving") : t("save")}
               </button>
             </div>
           </div>
@@ -267,21 +281,19 @@ export default function ScheduledPostsModal({
 
         {confirmCancelId && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/50 dark:bg-red-950/20">
-            <p className="mb-3 text-sm">
-              Are you sure you want to cancel this scheduled post?
-            </p>
+            <p className="mb-3 text-sm">{t("confirmCancelScheduledPost")}</p>
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setConfirmCancelId(null)}
                 className="rounded-lg px-3 py-1.5 text-sm"
               >
-                Keep
+                {t("keep")}
               </button>
               <button
                 onClick={() => handleCancel(confirmCancelId)}
                 className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"
               >
-                Confirm Cancel
+                {t("confirmCancel")}
               </button>
             </div>
           </div>
