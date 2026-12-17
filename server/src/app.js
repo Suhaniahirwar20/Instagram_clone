@@ -30,7 +30,7 @@ if (process.env.NODE_ENV === "production") {
 
 app.use(
   cors({
-    origin:process.env.CLIENT_URL || "https://instai-clone-pi.vercel.app",
+    origin:process.env.CLIENT_URL || "https://instaiclone-bmvg2kpsp-suhaniahirwar96-2458.vercel.app",
     credentials: true,
   })
 );
