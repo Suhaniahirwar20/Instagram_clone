@@ -1,7 +1,13 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  X,
+} from "lucide-react";
 import { Section } from "./types";
 
 interface Props {
@@ -12,14 +18,20 @@ interface Props {
   onClose: () => void;
   onDelete: () => void;
   onSave: (e: FormEvent<HTMLFormElement>) => void;
-  t: (key: string) => string;
+  t: (key: string, values?: Record<string, string | number>) => string;
 }
 
 const labelClass = "grid gap-1.5 text-[11px] font-semibold text-ig-muted";
 const fieldClass =
   "h-9 px-3 rounded-lg border border-ig-border bg-ig-bg text-ig-text text-xs font-normal outline-none focus:border-[#0095f6] transition-colors";
 
-function ReportedTargetPreview({ row }: { row: any }) {
+function ReportedTargetPreview({
+  row,
+  t,
+}: {
+  row: any;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
   const [slideIdx, setSlideIdx] = useState(0);
 
   const target =
@@ -34,11 +46,12 @@ function ReportedTargetPreview({ row }: { row: any }) {
       <div className="rounded-xl border border-dashed border-ig-border bg-ig-bg/60 p-5 text-center grid gap-1.5">
         <AlertTriangle size={20} className="mx-auto text-amber-500" />
         <p className="text-xs font-semibold text-ig-text">
-          Target preview unavailable (may have been permanently deleted)
+          {t("Target preview unavailable")}
         </p>
         <p className="text-[11px] text-ig-muted break-all">
-          Type: <span className="font-medium">{row.targetType || "Unknown"}</span> ·
-          ID: {typeof row.targetId === "string" ? row.targetId : "N/A"}
+          {t("Type")}:{" "}
+          <span className="font-medium">{row.targetType || t("Unknown")}</span>{" "}
+          · ID: {typeof row.targetId === "string" ? row.targetId : "N/A"}
         </p>
       </div>
     );
@@ -46,7 +59,10 @@ function ReportedTargetPreview({ row }: { row: any }) {
 
   // 1. STORY PREVIEW (with multi-slide navigation + direct link)
   if (type === "story") {
-    const slides = Array.isArray(target.media) && target.media.length > 0 ? target.media : [target];
+    const slides =
+      Array.isArray(target.media) && target.media.length > 0
+        ? target.media
+        : [target];
     const safeIdx = Math.min(slideIdx, slides.length - 1);
     const activeSlide = slides[safeIdx];
     const mediaUrl =
@@ -62,11 +78,16 @@ function ReportedTargetPreview({ row }: { row: any }) {
       <div className="rounded-xl border border-ig-border bg-ig-bg overflow-hidden">
         <div className="px-3 py-2 border-b border-ig-border flex items-center justify-between text-[11px]">
           <span className="font-semibold text-ig-text">
-            Story by @{target.user?.username || "story_author"}
+            {t("Story by")} @{target.user?.username || "story_author"}
           </span>
           <div className="flex items-center gap-2">
             <span className="text-ig-muted capitalize">
-              {target.privacy || "public"} · {safeIdx + 1}/{slides.length}
+              {target.privacy === "closeFriends"
+                ? t("Close Friends")
+                : target.privacy === "followers"
+                  ? t("Followers Only")
+                  : t("Public")}{" "}
+              · {safeIdx + 1}/{slides.length}
             </span>
             {mediaUrl && (
               <a
@@ -75,7 +96,7 @@ function ReportedTargetPreview({ row }: { row: any }) {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[#0095f6] hover:underline font-semibold"
               >
-                Open Story <ExternalLink size={11} />
+                {t("Open Story")} <ExternalLink size={11} />
               </a>
             )}
           </div>
@@ -92,12 +113,14 @@ function ReportedTargetPreview({ row }: { row: any }) {
             ) : (
               <img
                 src={mediaUrl}
-                alt="Reported story"
+                alt={t("Story")}
                 className="max-h-[320px] w-auto object-contain"
               />
             )
           ) : (
-            <div className="py-12 text-xs text-neutral-400">No story media</div>
+            <div className="py-12 text-xs text-neutral-400">
+              {t("No story media")}
+            </div>
           )}
 
           {slides.length > 1 && (
@@ -112,7 +135,9 @@ function ReportedTargetPreview({ row }: { row: any }) {
               </button>
               <button
                 type="button"
-                onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
+                onClick={() =>
+                  setSlideIdx((i) => Math.min(slides.length - 1, i + 1))
+                }
                 disabled={safeIdx === slides.length - 1}
                 className="absolute right-2 w-7 h-7 rounded-full bg-black/60 text-white grid place-items-center disabled:opacity-30 cursor-pointer"
               >
@@ -124,11 +149,15 @@ function ReportedTargetPreview({ row }: { row: any }) {
 
         <div className="p-3 flex items-center justify-between gap-2 border-t border-ig-border">
           <p className="text-xs text-ig-text truncate">
-            {target.caption || <span className="text-ig-muted italic">No story caption</span>}
+            {target.caption || (
+              <span className="text-ig-muted italic">
+                {t("No story caption")}
+              </span>
+            )}
           </p>
           {target.isDeleted && (
             <span className="text-[10px] font-semibold text-[#ff3040] shrink-0">
-              Hidden
+              {t("Hidden")}
             </span>
           )}
         </div>
@@ -136,7 +165,7 @@ function ReportedTargetPreview({ row }: { row: any }) {
     );
   }
 
-  // 2. POST PREVIEW (with carousel navigation + "Open Post" link)
+  // 2. POST PREVIEW (with carousel navigation + "View Post" link)
   if (type === "post") {
     const mediaList =
       Array.isArray(target.media) && target.media.length > 0
@@ -163,11 +192,12 @@ function ReportedTargetPreview({ row }: { row: any }) {
       <div className="rounded-xl border border-ig-border bg-ig-bg overflow-hidden">
         <div className="px-3 py-2 border-b border-ig-border flex items-center justify-between text-[11px]">
           <span className="font-semibold text-ig-text">
-            Post by @{authorUsername || "post_author"}
+            {t("Post by")} @{authorUsername || "post_author"}
           </span>
           <div className="flex items-center gap-2">
             <span className="text-ig-muted">
-              {target.likesCount ?? 0} likes · {target.commentsCount ?? 0} comments
+              {target.likesCount ?? 0} {t("likes")} ·{" "}
+              {target.commentsCount ?? 0} {t("comments")}
             </span>
             {postHref && (
               <a
@@ -176,7 +206,7 @@ function ReportedTargetPreview({ row }: { row: any }) {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[#0095f6] hover:underline font-semibold"
               >
-                View Post <ExternalLink size={11} />
+                {t("View Post")} <ExternalLink size={11} />
               </a>
             )}
           </div>
@@ -193,7 +223,7 @@ function ReportedTargetPreview({ row }: { row: any }) {
             ) : (
               <img
                 src={imageUrl}
-                alt="Reported post"
+                alt={t("Post")}
                 className="max-h-[280px] w-auto object-contain"
               />
             )}
@@ -226,12 +256,12 @@ function ReportedTargetPreview({ row }: { row: any }) {
         <div className="p-3 grid gap-1">
           <p className="text-xs text-ig-text leading-relaxed">
             {target.caption || (
-              <span className="text-ig-muted italic">No caption</span>
+              <span className="text-ig-muted italic">{t("No caption")}</span>
             )}
           </p>
           {target.isDeleted && (
             <span className="text-[10px] font-semibold text-[#ff3040]">
-              Currently hidden/deleted
+              {t("Currently hidden/deleted")}
             </span>
           )}
         </div>
@@ -252,7 +282,7 @@ function ReportedTargetPreview({ row }: { row: any }) {
       <div className="rounded-xl border border-ig-border bg-ig-bg p-3.5 grid gap-2">
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-semibold text-ig-text">
-            Comment by @{target.user?.username || "commenter"}
+            {t("Comment by")} @{target.user?.username || "commenter"}
           </span>
           {commentPostHref && (
             <a
@@ -261,7 +291,7 @@ function ReportedTargetPreview({ row }: { row: any }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-[#0095f6] hover:underline font-semibold"
             >
-              View Post <ExternalLink size={11} />
+              {t("View Post")} <ExternalLink size={11} />
             </a>
           )}
         </div>
@@ -270,19 +300,19 @@ function ReportedTargetPreview({ row }: { row: any }) {
         </blockquote>
         {target.post?.caption && (
           <p className="text-[11px] text-ig-muted truncate">
-            On post: {target.post.caption}
+            {t("On post")}: {target.post.caption}
           </p>
         )}
       </div>
     );
   }
-  
+
   // 4. USER PREVIEW
   return (
     <div className="rounded-xl border border-ig-border bg-ig-bg p-3.5 flex items-center gap-3">
       <img
         src={target.profilePicture || "/default-avatar.png"}
-        alt={target.username || "User"}
+        alt={target.username || t("User")}
         className="w-11 h-11 rounded-full object-cover border border-ig-border shrink-0"
       />
       <div className="min-w-0 flex-1">
@@ -297,7 +327,7 @@ function ReportedTargetPreview({ row }: { row: any }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-[11px] text-[#0095f6] hover:underline font-semibold shrink-0"
             >
-              View Profile <ExternalLink size={11} />
+              {t("View Profile")} <ExternalLink size={11} />
             </a>
           )}
         </div>
@@ -701,9 +731,9 @@ export default function RecordModal({
                 {/* Left Column: Reported Story / Post / Comment / User */}
                 <div className="grid gap-2 content-start">
                   <span className="text-[11px] font-semibold text-ig-muted">
-                    Reported Content ({selectedRow.targetType})
+                    {t("Reported Content")} ({selectedRow.targetType})
                   </span>
-                  <ReportedTargetPreview row={selectedRow} />
+                  <ReportedTargetPreview row={selectedRow} t={t} />
                 </div>
 
                 {/* Right Column: Report Metadata + Resolution Form */}
@@ -711,14 +741,16 @@ export default function RecordModal({
                   <div className="rounded-xl border border-ig-border bg-ig-bg p-3 grid gap-2 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] text-ig-muted">
-                        Reported by
+                        {t("Reported by")}
                       </span>
                       <span className="font-semibold text-ig-text">
                         @{selectedRow.reporter?.username || "user"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-ig-muted">Reason</span>
+                      <span className="text-[11px] text-ig-muted">
+                        {t("Reason")}
+                      </span>
                       <span className="font-semibold text-[#ff3040]">
                         {selectedRow.reason}
                       </span>
@@ -726,7 +758,7 @@ export default function RecordModal({
                     {selectedRow.description && (
                       <div className="pt-1 border-t border-ig-border">
                         <span className="block text-[10px] uppercase tracking-wider text-ig-muted mb-0.5">
-                          Details
+                          {t("Details")}
                         </span>
                         <p className="text-[11px] text-ig-text leading-relaxed">
                           {selectedRow.description}
@@ -751,8 +783,10 @@ export default function RecordModal({
                       />
                       <span className="text-xs font-medium text-ig-text">
                         {String(selectedRow.targetType).toLowerCase() === "user"
-                          ? "Suspend reported user account"
-                          : `Hide reported ${selectedRow.targetType}`}
+                          ? t("Suspend reported user account")
+                          : t("Hide reported target", {
+                              targetType: selectedRow.targetType,
+                            })}
                       </span>
                     </label>
                   )}
@@ -777,7 +811,7 @@ export default function RecordModal({
                       name="resolutionNote"
                       rows={3}
                       defaultValue={selectedRow.resolutionNote || ""}
-                      placeholder="Add action taken or notes for audit log..."
+                      placeholder={t("resolutionNotePlaceholder")}
                       className="p-2.5 rounded-lg border border-ig-border bg-ig-bg text-ig-text text-xs font-normal outline-none focus:border-[#0095f6] transition-colors resize-none"
                     />
                   </label>

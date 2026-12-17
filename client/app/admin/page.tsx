@@ -323,9 +323,10 @@ export default function AdminPage() {
       setSelectedRow(null);
       notify(
         section === "Scheduled posts"
-          ? "Scheduled post cancelled"
+          ? t("Scheduled post cancelled")
           : t("Record deleted"),
       );
+
       fetchSectionData();
       fetchOverview();
     } catch (err) {

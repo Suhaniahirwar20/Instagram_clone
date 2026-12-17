@@ -59,7 +59,7 @@ const EditProfileMain = () => {
       const res = await axiosInstance.put("/profile/update", payload);
 
       if (!res.data.success) {
-        throw new Error(res.data.message || "Profile update failed.");
+        throw new Error(res.data.message || t("profileUpdateFailed"));
       }
 
       // Update Zustand and localStorage with the latest user data

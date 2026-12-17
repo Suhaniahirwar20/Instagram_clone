@@ -201,40 +201,58 @@ export default function AdminDataTable({
       </div>
 
       {section === "Scheduled posts" && statusCounts && (
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        {[
-          { key: "scheduled", label: "Scheduled", color: "text-[#0095f6] bg-[#0095f6]/10" },
-          { key: "published", label: "Published", color: "text-emerald-600 bg-emerald-500/10" },
-          { key: "cancelled", label: "Cancelled", color: "text-amber-600 bg-amber-500/10" },
-          { key: "failed", label: "Failed", color: "text-[#ff3040] bg-[#ff3040]/10" },
-        ].map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() =>
-              onStatusChange(statusFilter === item.key ? "" : item.key)
-            }
-            className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
-              statusFilter === item.key
-                ? "border-[#0095f6] bg-ig-surface"
-                : "border-ig-border bg-ig-surface hover:bg-ig-hover"
-            }`}
-          >
-            <span className="text-[11px] font-medium text-ig-muted">
-              {item.label}
-            </span>
-            <div className="flex items-center justify-between mt-1">
-              <b className="text-lg font-bold text-ig-text">
-                {statusCounts[item.key] ?? 0}
-              </b>
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${item.color}`}>
-                {item.label}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+          {[
+            {
+              key: "scheduled",
+              label: "Scheduled",
+              color: "text-[#0095f6] bg-[#0095f6]/10",
+            },
+            {
+              key: "published",
+              label: "Published",
+              color: "text-emerald-600 bg-emerald-500/10",
+            },
+            {
+              key: "cancelled",
+              label: "Cancelled",
+              color: "text-amber-600 bg-amber-500/10",
+            },
+            {
+              key: "failed",
+              label: "Failed",
+              color: "text-[#ff3040] bg-[#ff3040]/10",
+            },
+          ].map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() =>
+                onStatusChange(statusFilter === item.key ? "" : item.key)
+              }
+              className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                statusFilter === item.key
+                  ? "border-[#0095f6] bg-ig-surface"
+                  : "border-ig-border bg-ig-surface hover:bg-ig-hover"
+              }`}
+            >
+              <span className="text-[11px] font-medium text-ig-muted">
+                {t(item.label)}
               </span>
-            </div>
-          </button>
-        ))}
-      </div>
-    )}
+              <div className="flex items-center justify-between mt-1">
+                <b className="text-lg font-bold text-ig-text">
+                  {statusCounts[item.key] ?? 0}
+                </b>
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${item.color}`}
+                >
+                  {t(item.label)}
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Table Card */}
       <div className="bg-ig-surface border border-ig-border rounded-xl overflow-hidden">
@@ -560,21 +578,21 @@ export default function AdminDataTable({
                                         : ""
                                   }`
                                 : section === "Scheduled posts"
-                                ? `@${row.user?.username || "user"} · ${t(
-                                    "scheduledAtLabel",
-                                    {
-                                      date: formatDate(
-                                        row.scheduledAt,
-                                        locale,
-                                      ),
-                                    },
-                                  )}${
-                                    row.publishedAt
-                                      ? ` · Published ${formatDate(row.publishedAt, locale)}`
-                                      : row.lastError
-                                        ? ` · Error: ${row.lastError}`
-                                        : ""
-                                  }`
+                                  ? `@${row.user?.username || "user"} · ${t(
+                                      "scheduledAtLabel",
+                                      {
+                                        date: formatDate(
+                                          row.scheduledAt,
+                                          locale,
+                                        ),
+                                      },
+                                    )}${
+                                      row.publishedAt
+                                        ? ` · ${t("Published")} ${formatDate(row.publishedAt, locale)}`
+                                        : row.lastError
+                                          ? ` · ${translateLabel("Error")}: ${row.lastError}`
+                                          : ""
+                                    }`
                                   : `${row.adminId?.email || "admin"} · ${row.targetId}`;
 
                   const statusText =
@@ -681,21 +699,21 @@ export default function AdminDataTable({
                               </button>
                             )}
                             {(section === "Scheduled posts"
-                            ? row.status === "scheduled"
-                            : canDelete) && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenModal("delete", row)}
-                              title={
-                                section === "Scheduled posts"
-                                  ? "Cancel scheduled post"
-                                  : t("Delete")
-                              }
-                              className="w-7 h-7 rounded-md text-ig-muted hover:text-[#ff3040] hover:bg-[#ff3040]/10 grid place-items-center text-sm transition-colors cursor-pointer"
-                            >
-                              ⌫
-                            </button>
-                          )}
+                              ? row.status === "scheduled"
+                              : canDelete) && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenModal("delete", row)}
+                                title={
+                                  section === "Scheduled posts"
+                                    ? translateLabel("Cancel scheduled post")
+                                    : t("Delete")
+                                }
+                                className="w-7 h-7 rounded-md text-ig-muted hover:text-[#ff3040] hover:bg-[#ff3040]/10 grid place-items-center text-sm transition-colors cursor-pointer"
+                              >
+                                ⌫
+                              </button>
+                            )}
                           </div>
                         </td>
                       )}

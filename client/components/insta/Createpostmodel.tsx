@@ -260,7 +260,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
       if (isScheduleQueueFull) {
         toast.add({
           type: "error",
-          title: "Maximum 2 scheduled posts allowed at a time.",
+          title: t("maxScheduledPosts", { max: MAX_SCHEDULED_POSTS }),
         });
         return;
       }
@@ -273,7 +273,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
       ) {
         toast.add({
           type: "error",
-          title: "Please select a valid future date and time.",
+          title: t("invalidScheduleDate"),
         });
         return;
       }
@@ -309,12 +309,12 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
         });
 
         if (!res.data.success) {
-          throw new Error(res.data.message || "Failed to schedule post");
+          throw new Error(res.data.message || t("failedToSchedulePost"));
         }
 
         toast.add({
           type: "success",
-          title: "Post scheduled successfully!",
+          title: t("postScheduledSuccessfully"),
         });
       } else {
         const res = await axiosInstance.post("/posts", {
@@ -452,14 +452,14 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
             >
               {shared
                 ? isScheduled
-                  ? "Scheduled"
+                  ? t("scheduled")
                   : t("shared")
                 : sharing
                   ? isScheduled
-                    ? "Scheduling..."
+                    ? t("scheduling")
                     : t("sharing")
                   : isScheduled
-                    ? "Schedule"
+                    ? t("schedule")
                     : t("share")}
             </button>
           )}
@@ -637,7 +637,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                     type="text"
                     value={taggedUsersInput}
                     onChange={(e) => setTaggedUsersInput(e.target.value)}
-                    placeholder="Tag users (e.g. @rahul, @priya)"
+                    placeholder={t("tagUsersPlaceholder")}
                     className="text-sm text-ig-text placeholder:text-ig-muted outline-none flex-1 bg-transparent"
                   />
                   <UserPlus size={18} className="text-ig-muted shrink-0" />
@@ -650,11 +650,13 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                       <CalendarClock size={18} className="text-[#0095f6]" />
                       <div>
                         <p className="text-sm font-medium text-ig-text">
-                          Schedule Post
+                          {t("schedulePost")}
                         </p>
                         <p className="text-xs text-ig-muted">
-                          {activeScheduledCount}/{MAX_SCHEDULED_POSTS} scheduled
-                          slots used
+                          {t("scheduledSlotsUsed", {
+                            used: activeScheduledCount,
+                            max: MAX_SCHEDULED_POSTS,
+                          })}
                         </p>
                       </div>
                     </div>
@@ -682,15 +684,16 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
 
                   {isScheduleQueueFull && (
                     <p className="mt-2 text-xs text-amber-600">
-                      You already have 2 active scheduled posts. Cancel or wait
-                      for one to publish before scheduling another.
+                      {t("scheduleQueueFullMessage", {
+                        max: MAX_SCHEDULED_POSTS,
+                      })}
                     </p>
                   )}
 
                   {isScheduled && (
                     <div className="mt-3">
                       <label className="block text-xs font-medium text-ig-muted mb-1">
-                        Publish Date & Time (Local Time)
+                        {t("publishDateTimeLocal")}
                       </label>
                       <input
                         type="datetime-local"
@@ -794,7 +797,7 @@ const Createpostmodel = ({ onClose }: CreatePostModalProps) => {
                     </div>
                     <p className="text-lg font-semibold text-ig-text">
                       {isScheduled
-                        ? "Post scheduled successfully!"
+                        ? t("postScheduledSuccessfully")
                         : t("postSharedSuccess")}
                     </p>
                   </div>

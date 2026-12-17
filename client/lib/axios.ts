@@ -27,15 +27,21 @@ axiosInstance.interceptors.request.use(
 // Shared promise: prevents multiple simultaneous refresh requests
 let refreshPromise: Promise<string> | null = null;
 
-const logoutAndRedirect = () => {
-  useAuthStore.getState().logout();
+const logoutAndRedirect = async () => {
+  try {
+    await useAuthStore.getState().logout();
+  } catch {
+    // Ignore logout errors during forced redirect
+  }
 
+  const pathname = window.location.pathname;
   if (
-    window.location.pathname !== "/login" &&
-    window.location.pathname !== "/signup"
+    pathname !== "/login" &&
+    pathname !== "/signup" &&
+    pathname !== "/admin/login"
   ) {
     window.location.assign(
-      window.location.pathname.startsWith("/admin") ? "/admin/login" : "/login",
+      pathname.startsWith("/admin") ? "/admin/login" : "/login",
     );
   }
 };

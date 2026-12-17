@@ -38,7 +38,9 @@ const Postcard = ({ post }: any) => {
   const [commentText, setCommentText] = useState("");
   const [showAllComments, setShowAllComments] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
-  const [localComments, setLocalComments] = useState(post.comments);
+  const [localComments, setLocalComments] = useState<any[]>(
+    Array.isArray(post.comments) ? post.comments : [],
+  );
   const lastTapRef = useRef(0);
 
   useEffect(() => {
@@ -83,12 +85,12 @@ const Postcard = ({ post }: any) => {
     e.preventDefault();
     if (!commentText.trim()) return;
     setLocalComments((prev: any) => [
-      ...prev,
+      ...(Array.isArray(prev) ? prev : []),
       {
         _id: `c_${Date.now()}`,
         user: user,
-        text: commentText.trim(),
-        createdAt: new Date().toISOString(),
+        text: commentText,
+        // ...keep your other fields here
       },
     ]);
     setCommentText("");
@@ -172,14 +174,14 @@ const Postcard = ({ post }: any) => {
         className="relative bg-black cursor-pointer select-none"
         onClick={handleDoubleTap}
       >
-       {post.media?.[0]?.url && (
-        <img
-          src={post.media[0].url}
-          alt={t("postImage")}
-          className="w-full object-cover max-h-[600px]"
-          draggable={false}
-        />
-      )}
+        {post.media?.[0]?.url && (
+          <img
+            src={post.media[0].url}
+            alt={t("postImage")}
+            className="w-full object-cover max-h-[600px]"
+            draggable={false}
+          />
+        )}
         {/* Double-tap heart */}
         <div
           className={`absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-300 ${
