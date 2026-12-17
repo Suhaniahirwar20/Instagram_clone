@@ -2,7 +2,7 @@
 import axios from "axios";
 import useAuthStore from "@/store/authStore";
 
-const rawUrl = process.env.BACKEND_URL || "http://localhost:5000";
+const rawUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
 const axiosInstance = axios.create({
   baseURL: `${rawUrl.replace(/\/$/, "")}/api`,
   withCredentials: true,
